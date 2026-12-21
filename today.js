@@ -1,7 +1,7 @@
-import { update, save } from '../store.js';
-import { esc, today, addDays, fmtLong, range, MOODS, MISS, ENERGY, uid, DAY_SHORT, dow } from '../util.js';
-import { S, P, areas, dueHabits, notDueHabits, ticked, ensureCi, ci, wkStart, missed, dayScore, checkedIn, isRest } from '../logic.js';
-import { on, onInput, card, head, areaTag, scheduleText, energyPicker, empty } from '../ui.js';
+import { update, save } from './store.js';
+import { esc, today, addDays, fmtLong, range, MOODS, MISS, ENERGY, uid, DAY_SHORT, dow } from './util.js';
+import { S, P, areas, dueHabits, notDueHabits, ticked, ensureCi, ci, wkStart, missed, dayScore, checkedIn, isRest } from './logic.js';
+import { on, onInput, card, head, areaTag, scheduleText, energyPicker, empty } from './ui.js';
 
 let showHours = false, shippedFlash = '';
 const K = (el) => el.dataset.k;

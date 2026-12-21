@@ -1,7 +1,7 @@
-import { update, save } from '../store.js';
-import { esc, today, addDays, fmtShort, range, DAY_SHORT, dow, uid } from '../util.js';
-import { S, P, areas, wkStart, ci, rangeScore, avgOf, uptimeInfo, areaHours, liveSeason, sprintNo, comebacksBetween } from '../logic.js';
-import { on, onInput, card, head, bar, stat } from '../ui.js';
+import { update, save } from './store.js';
+import { esc, today, addDays, fmtShort, range, DAY_SHORT, dow, uid } from './util.js';
+import { S, P, areas, wkStart, ci, rangeScore, avgOf, uptimeInfo, areaHours, liveSeason, sprintNo, comebacksBetween } from './logic.js';
+import { on, onInput, card, head, bar, stat } from './ui.js';
 
 const rv = (w) => (S().reviews[w] ||= { bugs: '', fixes: '', top3: ['', '', ''], top3Done: [false, false, false], content: '', lastBugFixed: false });
 onInput('rv-text', (el, v) => { rv(el.dataset.w)[el.dataset.f] = v; save({ render: false }); });

@@ -1,9 +1,9 @@
-import { card } from '../ui.js';
-import { areas } from '../logic.js';
+import { card } from './ui.js';
+import { areas } from './logic.js';
 
 const open = new Set();
-import { on } from '../ui.js';
-import { update } from '../store.js';
+import { on } from './ui.js';
+import { update } from './store.js';
 on('faq', (el) => { open.has(el.dataset.i) ? open.delete(el.dataset.i) : open.add(el.dataset.i); update(() => {}); });
 
 const RHYTHM = [['daily · 1–5 min', 'Daily standup', 'Quick: tick habits, rate energy 1–7, write one win. Full adds mood, sleep, hours and notes.'], ['sunday · 20 min', 'Sprint review', 'Numbers fill in. Write bugs, fixes, your top 3 and your Word of the week.'], ['any time · 30 sec', '+ Idea', "Park new interests in the icebox. Don't start them yet."], ['each season · 45 min', 'Launch + post-mortem', 'Set the theme, goals and habits, then run a pre-mortem. Close with keep, kill, pivot.']];

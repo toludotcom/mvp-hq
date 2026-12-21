@@ -1,7 +1,7 @@
-import { store, update } from '../store.js';
-import { esc, today, fmtShort, addDays, range, DAY_LETTER, uid, ENERGY, parseKey } from '../util.js';
-import { S, P, areas, liveSeason, daysLeft, seasonDay, seasonEnd, sprintNo, wkStart, dueHabits, ticked, ensureCi, ci, rangeScore, dayScore, avgOf, uptimeInfo, areaRate, areaHours, areaById, greet, lbl, seasonWord, questWord } from '../logic.js';
-import { on, onInput, card, head, bar, stat, areaTag, scheduleText, empty, visionLead } from '../ui.js';
+import { store, update } from './store.js';
+import { esc, today, fmtShort, addDays, range, DAY_LETTER, uid, ENERGY, parseKey } from './util.js';
+import { S, P, areas, liveSeason, daysLeft, seasonDay, seasonEnd, sprintNo, wkStart, dueHabits, ticked, ensureCi, ci, rangeScore, dayScore, avgOf, uptimeInfo, areaRate, areaHours, areaById, greet, lbl, seasonWord, questWord } from './logic.js';
+import { on, onInput, card, head, bar, stat, areaTag, scheduleText, empty, visionLead } from './ui.js';
 
 on('tick', (el) => update((s) => { const c = ensureCi(el.dataset.k || today()); c.ticks[el.dataset.id] = !c.ticks[el.dataset.id]; if (c.ticks[el.dataset.id] && c.miss) delete c.miss[el.dataset.id]; }));
 on('oneoff-tick', (el) => update((s) => { const o = s.oneoffs.find((x) => x.id === el.dataset.id); if (o) o.done = !o.done; }));

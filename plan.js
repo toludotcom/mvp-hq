@@ -1,7 +1,7 @@
-import { update, save, makeHabit } from '../store.js';
-import { esc, today, addDays, fmtShort, range, DAY_SHORT, uid, diffDays } from '../util.js';
-import { S, P, areas, areaById, liveSeason, pastSeasons, seasonEnd, seasonDay, daysLeft, habitRate, rangeScore, avgOf, readyToLevel, wkStart, dueOn, ci, lbl } from '../logic.js';
-import { on, onInput, card, head, bar, areaTag, areaDot, empty, tabs, PLAN_TABS, scheduleText, daysPicker, areaOptions, confetti } from '../ui.js';
+import { update, save, makeHabit } from './store.js';
+import { esc, today, addDays, fmtShort, range, DAY_SHORT, uid, diffDays } from './util.js';
+import { S, P, areas, areaById, liveSeason, pastSeasons, seasonEnd, seasonDay, daysLeft, habitRate, rangeScore, avgOf, readyToLevel, wkStart, dueOn, ci, lbl } from './logic.js';
+import { on, onInput, card, head, bar, areaTag, areaDot, empty, tabs, PLAN_TABS, scheduleText, daysPicker, areaOptions, confetti } from './ui.js';
 
 /* ---------------- Roadmap ---------------- */
 let filter = 'all', showForm = false, draft = { text: '', areaId: '', due: '', shippedWhen: '', habitIds: [] };

@@ -1,7 +1,7 @@
-import { update, save } from '../store.js';
-import { esc, today, addDays, fmtShort } from '../util.js';
-import { S, P, wkStart, liveSeason, seasonEnd, sprintNo } from '../logic.js';
-import { on, onInput, card, head, stat, toast } from '../ui.js';
+import { update, save } from './store.js';
+import { esc, today, addDays, fmtShort } from './util.js';
+import { S, P, wkStart, liveSeason, seasonEnd, sprintNo } from './logic.js';
+import { on, onInput, card, head, stat, toast } from './ui.js';
 
 const open = new Set(); let query = ''; let fetching = false;
 const wd = (w) => (S().words[w] ||= { ref: '', text: '', version: P().bible || 'ESV', notes: [] });

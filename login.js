@@ -1,6 +1,6 @@
-import { store, signIn, magicLink } from '../store.js';
-import { on } from '../ui.js';
-import { esc } from '../util.js';
+import { store, signIn, magicLink } from './store.js';
+import { on } from './ui.js';
+import { esc } from './util.js';
 
 let msg = '', busy = false;
 const redraw = () => { document.getElementById('login-msg').innerHTML = msg; document.getElementById('login-btn').textContent = busy ? 'Signing in…' : 'Sign in'; };

@@ -1,7 +1,7 @@
-import { store, update, save, replaceState, supabaseConfig, saveSupabaseConfig, clearSupabaseConfig, signOut, wipeLocal, client, AREA_COLORS, makeArea, push } from '../store.js';
-import { esc, download, DAY_SHORT, uid } from '../util.js';
-import { S, P, areas } from '../logic.js';
-import { on, onInput, card, head, visionLead, toast } from '../ui.js';
+import { store, update, save, replaceState, supabaseConfig, saveSupabaseConfig, clearSupabaseConfig, signOut, wipeLocal, client, AREA_COLORS, makeArea, push } from './store.js';
+import { esc, download, DAY_SHORT, uid } from './util.js';
+import { S, P, areas } from './logic.js';
+import { on, onInput, card, head, visionLead, toast } from './ui.js';
 
 const LOOKS = [
   ['original', 'Original', 'dark, grid, amber · the startup look', '#111110', '#1A1A18', '#FFA344', '#EDEDEA', "'JetBrains Mono', monospace"],

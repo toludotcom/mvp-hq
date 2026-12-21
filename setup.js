@@ -1,6 +1,6 @@
-import { store, blankState, replaceState, SUGGESTED_AREAS, AREA_COLORS, makeArea, makeHabit } from '../store.js';
-import { esc, today, DAY_SHORT, uid } from '../util.js';
-import { on, onInput, daysPicker } from '../ui.js';
+import { store, blankState, replaceState, SUGGESTED_AREAS, AREA_COLORS, makeArea, makeHabit } from './store.js';
+import { esc, today, DAY_SHORT, uid } from './util.js';
+import { on, onInput, daysPicker } from './ui.js';
 
 let d = null, step = 1;
 function init() {

@@ -4,19 +4,19 @@ import { actions, inputs, on, toast } from './ui.js';
 import { checkUnlocks } from './milestones.js';
 import { esc } from './util.js';
 import { P, liveSeason, seasonDay } from './logic.js';
-import * as hq from './views/hq.js';
-import * as todayV from './views/today.js';
-import * as review from './views/review.js';
-import * as word from './views/word.js';
-import * as plan from './views/plan.js';
-import * as progress from './views/progress.js';
-import * as ms from './views/milestones.js';
-import * as icebox from './views/icebox.js';
-import * as settings from './views/settings.js';
-import * as start from './views/start.js';
-import * as setup from './views/setup.js';
-import * as login from './views/login.js';
-import * as install from './views/install.js';
+import * as hq from './hq.js';
+import * as todayV from './today.js';
+import * as review from './review.js';
+import * as word from './word.js';
+import * as plan from './plan.js';
+import * as progress from './progress.js';
+import * as ms from './milestones-page.js';
+import * as icebox from './icebox.js';
+import * as settings from './settings.js';
+import * as start from './start.js';
+import * as setup from './setup.js';
+import * as login from './login.js';
+import * as install from './install.js';
 
 const ROUTES = {
   hq: [hq.render, 'hq'], today: [todayV.render, 'today'], review: [review.render, 'review'], word: [word.render, 'word'],
@@ -124,7 +124,7 @@ subscribe(() => {
 function remind() {
   const st = store.state; if (!st?.profile.setupDone || !('Notification' in window) || Notification.permission !== 'granted') return;
   const r = st.profile.reminders || {}; const now = new Date(); const k = now.toISOString().slice(0, 10); const sent = JSON.parse(localStorage.getItem('mvp-hq-reminded') || '{}');
-  const fire = (id, title, body) => { if (sent[id] === k) return; sent[id] = k; localStorage.setItem('mvp-hq-reminded', JSON.stringify(sent)); try { new Notification(title, { body, icon: 'icons/icon-192.png' }); } catch {} };
+  const fire = (id, title, body) => { if (sent[id] === k) return; sent[id] = k; localStorage.setItem('mvp-hq-reminded', JSON.stringify(sent)); try { new Notification(title, { body, icon: 'icon-192.png' }); } catch {} };
   const [hh, mm] = (r.checkinTime || '20:00').split(':').map(Number);
   if (r.checkin && (now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= mm)) && !st.checkins[todayKey()]?.at) fire('checkin', 'MVP HQ', "Time for today's check-in. One minute is enough.");
   const d = (now.getDay() + 6) % 7;

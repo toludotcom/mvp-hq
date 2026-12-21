@@ -1,7 +1,7 @@
-import { update } from '../store.js';
-import { esc, today, addDays, fmtShort, fmtLong, range, DAY_SHORT, DAY_LETTER, dow, MONTHS, MONTHS_LONG, avg, parseKey, keyOf } from '../util.js';
-import { S, P, areas, liveSeason, pastSeasons, seasonEnd, seasonDay, wkStart, dayScore, rangeScore, avgOf, areaRate, areaHours, ci, checkedIn, isRest, missed, ticked, activeHabits, dueOn } from '../logic.js';
-import { on, card, head, bar, tabs, PROGRESS_TABS, empty } from '../ui.js';
+import { update } from './store.js';
+import { esc, today, addDays, fmtShort, fmtLong, range, DAY_SHORT, DAY_LETTER, dow, MONTHS, MONTHS_LONG, avg, parseKey, keyOf } from './util.js';
+import { S, P, areas, liveSeason, pastSeasons, seasonEnd, seasonDay, wkStart, dayScore, rangeScore, avgOf, areaRate, areaHours, ci, checkedIn, isRest, missed, ticked, activeHabits, dueOn } from './logic.js';
+import { on, card, head, bar, tabs, PROGRESS_TABS, empty } from './ui.js';
 
 let selDay = null;
 on('pg-day', (el) => { selDay = el.dataset.k; update(() => {}); });

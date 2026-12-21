@@ -1,8 +1,8 @@
-import { update } from '../store.js';
-import { esc, today, diffDays, uid } from '../util.js';
-import { S, areas, liveSeason } from '../logic.js';
-import { on, card, areaTag, areaOptions, empty } from '../ui.js';
-import { lbl } from '../logic.js';
+import { update } from './store.js';
+import { esc, today, diffDays, uid } from './util.js';
+import { S, areas, liveSeason } from './logic.js';
+import { on, card, areaTag, areaOptions, empty } from './ui.js';
+import { lbl } from './logic.js';
 
 let pull = 2;
 on('ice-pull', () => { pull = pull % 3 + 1; update(() => {}); });

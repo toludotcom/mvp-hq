@@ -1,5 +1,5 @@
-import { on, card } from '../ui.js';
-import { update } from '../store.js';
+import { on, card } from './ui.js';
+import { update } from './store.js';
 
 let device = /android/i.test(navigator.userAgent) ? 'android' : 'iphone';
 let deferred = null;

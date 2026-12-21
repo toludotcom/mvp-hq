@@ -21,10 +21,10 @@ This creates one private table. Row-level security means each signed-in person c
 
 1. Open your repo on **github.com** (e.g. `github.com/YOUR-USERNAME/mvp-hq`).
 2. Click **Add file → Upload files**.
-3. Open this folder on your computer. Select **everything inside it** (not the folder itself) and drag it onto the GitHub page. That includes `index.html`, `config.js`, `sw.js`, `manifest.webmanifest`, `README.md`, `supabase-setup.sql` and the `css`, `js` and `icons` folders.
+3. Open this folder on your computer, select **all the files inside it** (there are no sub-folders) and drag them onto the GitHub page.
 4. Wait for every file to finish uploading, then click **Commit changes**.
 
-Check: the repo's front page should show `index.html` at the top level, next to `README.md`.
+Check: the repo's front page should list about 30 files, including `index.html`, `app.css` and `app.js`.
 
 ### 3. Add your Supabase details
 
