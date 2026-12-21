@@ -121,3 +121,27 @@ export function greet(name) {
 }
 export const seasonWord = () => ({ hunter: 'Current gate', cosy: 'this season', pink: 'this era' }[P().theme] || 'live season');
 export const questWord = () => ({ hunter: 'Daily quest', cosy: "today's little quests", pink: "today's list" }[P().theme] || 'Daily standup');
+
+// ---- Goals and tasks ----
+export const seasonGoals = () => { const sea = liveSeason(); return S().goals.filter((g) => !sea || g.seasonId === sea.id || !g.seasonId); };
+export const goalsIn = (areaId) => seasonGoals().filter((g) => g.areaId === areaId && g.status !== 'shipped');
+export const goalById = (id) => S().goals.find((g) => g.id === id);
+export const taskArea = (o) => (o.goalId ? goalById(o.goalId)?.areaId : o.areaId) || '';
+// how far a goal has got: { value, target, pct, label }
+export function goalProgress(g) {
+  const st = S(); const from = g.created || '0000';
+  let value;
+  if ((g.count_by || 'manual') === 'ticks') {
+    value = st.oneoffs.filter((o) => o.goalId === g.id && o.done).length;
+    for (const [k, c] of Object.entries(st.checkins)) if (k >= from) for (const h of st.habits) if (h.goalId === g.id && c.ticks?.[h.id]) value++;
+  } else if (g.count_by === 'done') value = g.status === 'shipped' ? 1 : 0;
+  else value = Number(g.count || 0);
+  const target = g.count_by === 'done' ? 1 : Number(g.target) || null;
+  return { value, target, pct: target ? Math.min(1, value / target) : null, label: target ? `${value}/${target}${g.unit ? ' ' + g.unit : ''}` : g.count_by === 'done' ? (value ? 'done' : 'not done') : `${value}${g.unit ? ' ' + g.unit : ''}` };
+}
+// Unticked tasks from earlier days move to today (keeps where they came from).
+export function rollForward() {
+  const t = today(); let n = 0;
+  for (const o of S().oneoffs) if (!o.done && o.date < t) { o.from ||= o.date; o.date = t; n++; }
+  return n;
+}

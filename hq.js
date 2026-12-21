@@ -1,7 +1,9 @@
 import { store, update } from './store.js';
 import { esc, today, fmtShort, addDays, range, DAY_LETTER, uid, ENERGY, parseKey } from './util.js';
+import { seasonGoals, goalProgress } from './logic.js';
 import { S, P, areas, liveSeason, daysLeft, seasonDay, seasonEnd, sprintNo, wkStart, dueHabits, ticked, ensureCi, ci, rangeScore, dayScore, avgOf, uptimeInfo, areaRate, areaHours, areaById, greet, lbl, seasonWord, questWord } from './logic.js';
 import { on, onInput, card, head, bar, stat, areaTag, scheduleText, empty, visionLead } from './ui.js';
+import { dayList, dayCounts } from './daylist.js';
 
 on('tick', (el) => update((s) => { const c = ensureCi(el.dataset.k || today()); c.ticks[el.dataset.id] = !c.ticks[el.dataset.id]; if (c.ticks[el.dataset.id] && c.miss) delete c.miss[el.dataset.id]; }));
 on('oneoff-tick', (el) => update((s) => { const o = s.oneoffs.find((x) => x.id === el.dataset.id); if (o) o.done = !o.done; }));
@@ -58,11 +60,8 @@ export function render() {
     ${stat('uptime', roll(up.uptime), ' days', `<span class="ok">without missing twice · ${up.comebacks} comeback${up.comebacks === 1 ? '' : 's'}</span>`)}
   </div>
   <div class="main-side" style="margin-top:16px">
-    ${card(`${head(questWord(), 'habits due today + one-offs · tap to tick', `<span class="num accent small">${dayScore(t).done}/${due.length}</span>`)}
-      ${due.length ? due.map((h) => `<div class="list-row"><button type="button" class="tick ${ticked(h, t) ? 'on' : ''}" data-act="tick" data-id="${h.id}" aria-label="Tick ${esc(h.name)}">${ticked(h, t) ? '✓' : ''}</button><div class="grow"><div style="${ticked(h, t) ? 'color:var(--muted)' : ''}">${esc(h.name)}</div><div class="tiny faint">${scheduleText(h, t)}</div></div>${areaTag(h.areaId)}</div>`).join('') : empty('Nothing due today. Add habits in <a class="link" href="#/plan/habits">Habit setup</a>.')}
-      <div class="lbl" style="margin:14px 0 4px">one-offs today</div>
-      ${todays.map((o) => `<div class="list-row private"><button type="button" class="tick ${o.done ? 'on' : ''}" data-act="oneoff-tick" data-id="${o.id}">${o.done ? '✓' : ''}</button><div class="grow" style="${o.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(o.text)}</div>${o.areaId ? areaTag(o.areaId) : ''}</div>`).join('')}
-      <div class="row" style="margin-top:8px"><input class="input" id="hq-task" placeholder="+ a task just for today" data-enter="oneoff-add" style="height:36px"><select class="input" id="hq-task-area" style="width:130px;height:36px;padding:4px 8px"><option value="">area</option>${ar.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button type="button" class="btn sm" data-act="oneoff-add">Add</button></div>
+    ${card(`${head(questWord(), 'habits due today + tasks you planned · tap to tick', `<span class="num accent small">${dayCounts(t).done}/${dayCounts(t).total}</span>`)}
+      ${dayList(t, { compact: true })}
       <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--divider)" class="row between wrap"><b class="small">How's your energy today?</b><span class="lbl">1 = drained · 7 = great</span></div>
       <div class="row wrap" style="margin-top:10px">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" class="btn sm ${c.energy === n ? 'primary' : ''}" style="min-width:38px" data-act="hq-energy" data-v="${n}">${n}</button>`).join('')}
         <span class="small muted">${c.energy ? `energy <b class="accent num">${c.energy}/7 · ${ENERGY[c.energy]}</b>` : ''}</span></div>`)}
@@ -75,8 +74,8 @@ export function render() {
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px">
     ${ar.map((x) => { const r = areaRate(x.id, from, t); const hrs = areaHours(x.id, from, t); return `<div class="card" style="padding:14px;border-top:3px solid ${x.color}"><b>${esc(x.name)}</b><div class="tiny muted" style="min-height:34px;margin-top:2px">${esc(x.desc)}</div>${bar(r, x.color)}<div class="row between tiny faint" style="margin-top:6px"><span>${r == null ? '—' : Math.round(r * 100) + '%'} habit</span><span>${Math.round(hrs)}h</span></div></div>`; }).join('')}
   </div>
-  <div style="margin-top:22px" class="row between"><div><h2>Roadmap</h2><span class="lbl">your goals this season · max 2 per area</span></div><a class="link" href="#/plan">all goals →</a></div>
-  <div class="kanban" style="margin-top:12px">${[['backlog', 'backlog'], ['dev', 'in dev'], ['shipped', 'shipped']].map(([sid, name]) => { const gs = sprintGoals.filter((g) => g.status === sid); return `<div class="col-box"><span class="lbl">${name} · ${gs.length}</span>${gs.slice(0, 4).map((g) => `<div class="goal"><div class="small" style="font-weight:600">${esc(g.text)}</div><div class="row between" style="margin-top:4px">${areaTag(g.areaId)}<span class="tiny faint">${g.due ? fmtShort(g.due) : ''}</span></div></div>`).join('') || '<div class="tiny faint" style="margin-top:10px">—</div>'}</div>`; }).join('')}</div>
+  <div style="margin-top:22px" class="row between"><div><h2>Goals</h2><span class="lbl">this season · tap +1 on the Goals page as you make progress</span></div><a class="link" href="#/plan">all goals →</a></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px">${seasonGoals().filter((g) => g.status !== 'shipped').slice(0, 8).map((g) => { const pr = goalProgress(g); const a = areaById(g.areaId); return `<a class="card" href="#/plan" style="padding:12px 14px;border-left:3px solid ${a.color}"><div class="small" style="font-weight:600">${esc(g.text)}</div><div class="row" style="margin-top:8px">${pr.target ? bar(pr.pct, a.color) : '<span class="grow"></span>'}<span class="tiny faint" style="white-space:nowrap">${esc(pr.label)}</span></div></a>`; }).join('') || `<div class="card">${empty('No goals yet. <a class="link" href="#/plan">Add your first goal</a>')}</div>`}</div>
   ${card(`${head('Icebox', 'new ideas, parked for later', `<a class="link" href="#/icebox">${st.ideas.filter((i) => i.status === 'ice').length} on ice →</a>`)}
     ${st.ideas.filter((i) => i.status === 'ice').sort((a, b) => b.pull - a.pull).slice(0, 3).map((i) => `<div class="list-row"><span class="grow">${esc(i.text)}</span><span class="accent">${'●'.repeat(i.pull)}${'○'.repeat(3 - i.pull)}</span></div>`).join('') || empty('Nothing on ice. When a shiny new idea shows up mid-season, park it here.')}`, 'flat-top')}
   `.replace('flat-top"', '" style="margin-top:22px"');

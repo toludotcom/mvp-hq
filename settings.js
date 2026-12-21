@@ -21,6 +21,7 @@ onInput('set-name', prof('name')); onInput('set-vision', prof('vision')); onInpu
 on('set-sel', (el) => update((s) => { const f = el.dataset.f; s.profile[f] = el.dataset.num ? Number(el.value) : el.value; }));
 on('set-rem', (el) => update((s) => { s.profile.reminders[el.dataset.f] = !s.profile.reminders[el.dataset.f]; if (s.profile.reminders[el.dataset.f] && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }));
 onInput('set-remtime', (el, v) => { P().reminders.checkinTime = v; save({ render: false }); });
+on('tips-reset', () => update((s) => { s.profile.tips = {}; }));
 on('set-filming', () => update((s) => { s.profile.filming = !s.profile.filming; if (s.profile.filming) s.stats.filmingUsed = (s.stats.filmingUsed || 0) + 1; }));
 onInput('area-name', (el, v) => { const a = S().areas.find((x) => x.id === el.dataset.id); a.name = v; S().stats.areasEdited = 1; save({ render: false }); });
 onInput('area-desc', (el, v) => { S().areas.find((x) => x.id === el.dataset.id).desc = v; save({ render: false }); });
@@ -82,6 +83,7 @@ export function render() {
     ${p.bible === 'ESV' ? row('ESV key', 'free from api.esv.org · personal, non-commercial use', `<input class="input" style="width:260px" type="password" autocomplete="off" value="${esc(p.esvKey)}" placeholder="paste your ESV API key" data-in="set-esv">`) : ''}
     ${row('Filming mode', 'blurs wins, notes and one-offs so you can record your screen', sw(p.filming, 'set-filming'))}
     ${row('Install on your phone', 'opens full screen like an app, works offline', '<a class="btn sm" href="#/install">Show me how</a>')}
+    ${row('Tips', 'the short explainer cards on Goals, Plan your week and Today', '<button type="button" class="btn sm" data-act="tips-reset">Show tips again</button>')}
     ${row('Default check-in', 'Quick (1 min) or Full (5 min)', `<select class="input" style="width:120px" data-ch="set-sel" data-f="defaultMode"><option value="full" ${p.defaultMode === 'full' ? 'selected' : ''}>Full</option><option value="quick" ${p.defaultMode === 'quick' ? 'selected' : ''}>Quick</option></select>`)}
     ${row('Week starts on', 'sprints run from this day', `<select class="input" style="width:120px" data-ch="set-sel" data-f="weekStart" data-num="1"><option value="0" ${p.weekStart === 0 ? 'selected' : ''}>Monday</option><option value="6" ${p.weekStart === 6 ? 'selected' : ''}>Sunday</option></select>`)}
     ${row('Rest day', "misses on this day never count", `<select class="input" style="width:120px" data-ch="set-sel" data-f="restDay" data-num="1">${DAY_SHORT.map((d, i) => `<option value="${i}" ${Number(p.restDay) === i ? 'selected' : ''}>${d}</option>`).join('')}</select>`)}

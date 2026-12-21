@@ -3,7 +3,7 @@ import { store, initStore, subscribe, save, update } from './store.js';
 import { actions, inputs, on, toast } from './ui.js';
 import { checkUnlocks } from './milestones.js';
 import { esc } from './util.js';
-import { P, liveSeason, seasonDay } from './logic.js';
+import { P, liveSeason, seasonDay, rollForward } from './logic.js';
 import * as hq from './hq.js';
 import * as todayV from './today.js';
 import * as review from './review.js';
@@ -20,13 +20,13 @@ import * as install from './install.js';
 
 const ROUTES = {
   hq: [hq.render, 'hq'], today: [todayV.render, 'today'], review: [review.render, 'review'], word: [word.render, 'word'],
-  plan: [plan.roadmap, 'plan'], 'plan/seasons': [plan.seasons, 'plan'], 'plan/habits': [plan.habits, 'plan'], 'plan/new-season': [plan.newSeason, 'plan'],
+  plan: [plan.roadmap, 'plan'], 'plan/week': [plan.planner, 'plan'], 'plan/seasons': [plan.seasons, 'plan'], 'plan/habits': [plan.habits, 'plan'], 'plan/new-season': [plan.newSeason, 'plan'],
   progress: [progress.insights, 'progress'], 'progress/history': [progress.history, 'progress'],
   milestones: [ms.render, 'milestones'], icebox: [icebox.render, 'icebox'], settings: [settings.render, 'settings'], start: [start.render, 'start'], install: [install.render, 'install'],
 };
 const NAV = [
   ['hq', '▲', 'HQ', '#/hq'], ['today', '✓', 'Today', '#/today'], ['review', '↻', 'Review', '#/review'], ['word', '✦', 'Word', '#/word'],
-  ['plan', '▦', 'Plan', '#/plan', 'roadmap · seasons'], ['progress', '▤', 'Progress', '#/progress', 'insights · history'],
+  ['plan', '▦', 'Plan', '#/plan', 'goals · week · seasons'], ['progress', '▤', 'Progress', '#/progress', 'insights · history'],
   ['milestones', '★', 'Milestones', '#/milestones'], ['icebox', '❄', 'Icebox', '#/icebox'], ['settings', '⚙', 'Settings', '#/settings'],
 ];
 const TAB_IDS = ['hq', 'today', 'review', 'word'];
@@ -80,6 +80,7 @@ export function render() {
   document.body.classList.toggle('filming', !!st?.profile.filming);
   if (store.sync.mode === 'cloud' && !store.sync.user) { app.innerHTML = login.render(); return; }
   if (!st || !st.profile.setupDone) { app.innerHTML = setup.render(r); return; }
+  if (rollForward()) save({ render: false });
   const [fn, active] = ROUTES[r.path] || ROUTES.hq;
   const keepScroll = r.path === lastPath ? window.scrollY : 0;
   const ae = document.activeElement; let sig = null, sel = null;

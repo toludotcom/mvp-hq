@@ -1,52 +1,109 @@
 import { update, save, makeHabit } from './store.js';
-import { esc, today, addDays, fmtShort, range, DAY_SHORT, uid, diffDays } from './util.js';
-import { S, P, areas, areaById, liveSeason, pastSeasons, seasonEnd, seasonDay, daysLeft, habitRate, rangeScore, avgOf, readyToLevel, wkStart, dueOn, ci, lbl } from './logic.js';
-import { on, onInput, card, head, bar, areaTag, areaDot, empty, tabs, PLAN_TABS, scheduleText, daysPicker, areaOptions, confetti } from './ui.js';
+import { esc, today, addDays, fmtShort, fmtDow, parseKey, range, DAY_SHORT, uid, diffDays } from './util.js';
+import { S, P, areas, areaById, liveSeason, pastSeasons, seasonEnd, seasonDay, daysLeft, habitRate, rangeScore, avgOf, readyToLevel, wkStart, dueOn, ci, lbl, seasonGoals, goalProgress, taskArea, isRest } from './logic.js';
+import { goalOptions } from './daylist.js';
+import { on, onInput, card, head, bar, areaTag, areaDot, empty, tabs, PLAN_TABS, scheduleText, daysPicker, areaOptions, confetti, tip } from './ui.js';
 
-/* ---------------- Roadmap ---------------- */
-let filter = 'all', showForm = false, draft = { text: '', areaId: '', due: '', shippedWhen: '', habitIds: [] };
+/* ---------------- Goals (Roadmap) ---------------- */
+let filter = 'all', showForm = false, editId = null, showShipped = false;
+const blankDraft = () => ({ text: '', areaId: '', target: '', unit: '', due: '', count_by: 'manual', habitIds: [] });
+let draft = blankDraft();
 on('rm-filter', (el) => { filter = el.dataset.v; update(() => {}); });
-on('rm-form', () => { showForm = !showForm; update(() => {}); });
+on('rm-form', () => { showForm = !showForm; editId = null; draft = blankDraft(); update(() => {}); });
+on('rm-edit', (el) => { const g = S().goals.find((x) => x.id === el.dataset.id); editId = g.id; showForm = true; draft = { text: g.text, areaId: g.areaId, target: g.target ?? '', unit: g.unit || '', due: g.due || '', count_by: g.count_by || 'manual', habitIds: S().habits.filter((h) => h.goalId === g.id).map((h) => h.id) }; update(() => {}); window.scrollTo(0, 0); });
 onInput('rm-draft', (el, v) => { draft[el.dataset.f] = v; });
 on('rm-draft-sel', (el) => { draft[el.dataset.f] = el.value; update(() => {}); });
+on('rm-countby', (el) => { draft.count_by = el.dataset.v; update(() => {}); });
 on('rm-link', (el) => { const i = draft.habitIds.indexOf(el.dataset.id); i >= 0 ? draft.habitIds.splice(i, 1) : draft.habitIds.push(el.dataset.id); update(() => {}); });
 on('rm-save', () => {
-  if (!draft.text.trim()) return;
-  const sea = liveSeason();
-  update((s) => { const id = uid(); s.goals.push({ id, text: draft.text.trim(), areaId: draft.areaId || areas()[0]?.id || '', due: draft.due, shippedWhen: draft.shippedWhen, status: 'backlog', seasonId: sea?.id || '', created: today() }); s.habits.forEach((h) => { if (draft.habitIds.includes(h.id)) h.goalId = id; }); });
-  draft = { text: '', areaId: '', due: '', shippedWhen: '', habitIds: [] }; showForm = false; update(() => {});
+  if (!draft.text.trim()) return alert('Give the goal a name.');
+  const sea = liveSeason(); const target = draft.target === '' ? null : Number(draft.target);
+  update((s) => {
+    let g = editId && s.goals.find((x) => x.id === editId);
+    if (!g) { g = { id: uid(), status: 'backlog', count: 0, seasonId: sea?.id || '', created: today() }; s.goals.push(g); }
+    Object.assign(g, { text: draft.text.trim(), areaId: draft.areaId || areas()[0]?.id || '', target: target && target > 0 ? target : null, unit: draft.unit.trim(), due: draft.due, count_by: draft.count_by });
+    s.habits.forEach((h) => { if (draft.habitIds.includes(h.id)) h.goalId = g.id; else if (h.goalId === g.id) h.goalId = ''; });
+  });
+  draft = blankDraft(); showForm = false; editId = null; update(() => {});
 });
 on('rm-move', (el) => update((s) => { const g = s.goals.find((x) => x.id === el.dataset.id); if (!g) return; g.status = el.dataset.v; if (g.status === 'shipped') g.shippedAt = new Date().toISOString(); else delete g.shippedAt; }));
-on('rm-del', (el) => { if (!confirm('Delete this goal?')) return; update((s) => { s.goals = s.goals.filter((x) => x.id !== el.dataset.id); s.habits.forEach((h) => { if (h.goalId === el.dataset.id) h.goalId = ''; }); }); });
+on('rm-plus', (el) => update((s) => { const g = s.goals.find((x) => x.id === el.dataset.id); g.count = Math.max(0, Number(g.count || 0) + Number(el.dataset.v)); }));
+on('rm-del', (el) => { if (!confirm('Delete this goal? Its habits and tasks stay, just unlinked.')) return; update((s) => { s.goals = s.goals.filter((x) => x.id !== el.dataset.id); s.habits.forEach((h) => { if (h.goalId === el.dataset.id) h.goalId = ''; }); s.oneoffs.forEach((o) => { if (o.goalId === el.dataset.id) { o.areaId = o.areaId || ''; o.goalId = ''; } }); }); });
+on('rm-shipped', () => { showShipped = !showShipped; update(() => {}); });
 
-function ticksFor(h, from) { let n = 0; for (const k of Object.keys(S().checkins)) if (k >= from && S().checkins[k].ticks?.[h.id]) n++; return n; }
+export function goalCard(g) {
+  const st = S(); const ar = areaById(g.areaId); const pr = goalProgress(g); const hs = st.habits.filter((h) => h.goalId === g.id && h.status === 'active');
+  const next = st.oneoffs.filter((o) => o.goalId === g.id && !o.done && o.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 3);
+  const statusLbl = { backlog: 'not started', dev: 'in progress', shipped: 'done ✓' }[g.status];
+  return `<div class="card" style="padding:16px 18px;${g.status === 'shipped' ? 'opacity:.75' : ''}"><div class="row"><span class="tag" style="color:${ar.color}">${esc(ar.name)}</span><span class="grow"></span><span class="tiny ${g.status === 'shipped' ? 'ok' : g.status === 'dev' ? 'accent' : 'faint'}">${statusLbl}</span><button type="button" class="link faint" data-act="rm-edit" data-id="${g.id}" title="Edit goal">✎</button><button type="button" class="link faint" data-act="rm-del" data-id="${g.id}" aria-label="Delete goal">×</button></div>
+    <h3 style="margin:8px 0 8px;font-size:16px">${esc(g.text)}</h3>
+    <div class="row">${pr.target ? bar(pr.pct, ar.color) : '<span class="grow"></span>'}<span class="num small" style="white-space:nowrap">${esc(pr.label)}</span>${(g.count_by || 'manual') === 'manual' ? `<button type="button" class="btn sm" style="height:28px;padding:0 10px;border-color:${ar.color};color:${ar.color}" data-act="rm-plus" data-id="${g.id}" data-v="1" title="Add one">+1</button>` : ''}</div>
+    ${g.due ? `<div class="tiny faint" style="margin-top:6px">by ${fmtShort(g.due)}</div>` : ''}
+    <div class="small muted" style="margin-top:10px">${hs.map((h) => `<div style="margin-top:3px">↻ ${esc(h.name)} <span class="faint tiny">· ${scheduleText(h)}</span></div>`).join('')}${next.map((o) => `<div style="margin-top:3px" class="private">◇ ${esc(o.text)} <span class="faint tiny">· ${o.date === today() ? 'today' : fmtShort(o.date).toLowerCase()}</span></div>`).join('')}${!hs.length && !next.length && g.status !== 'shipped' ? '<div class="tiny accent">nothing planned yet · <a class="link" href="#/plan/week">plan a task</a></div>' : ''}</div>
+    <div class="row" style="margin-top:12px;gap:12px">${g.status !== 'backlog' ? `<button type="button" class="link faint" data-act="rm-move" data-id="${g.id}" data-v="${g.status === 'shipped' ? 'dev' : 'backlog'}">← back</button>` : ''}<span class="grow"></span>${g.status === 'backlog' ? `<button type="button" class="link" data-act="rm-move" data-id="${g.id}" data-v="dev">start →</button>` : g.status === 'dev' ? `<button type="button" class="link" data-act="rm-move" data-id="${g.id}" data-v="shipped">mark done ✓</button>` : ''}</div></div>`;
+}
 
 export function roadmap() {
   const st = S(), sea = liveSeason(); const ar = areas();
-  const goals = st.goals.filter((g) => (!sea || g.seasonId === sea.id || !g.seasonId) && (filter === 'all' || g.areaId === filter));
-  const inArea = draft.areaId ? st.goals.filter((g) => g.areaId === draft.areaId && g.status !== 'shipped' && (!sea || g.seasonId === sea.id)).length : 0;
-  const goalCard = (g) => { const hs = st.habits.filter((h) => h.goalId === g.id);
-    return `<div class="goal"><div class="row" style="align-items:flex-start">${areaDot(g.areaId)}<b class="small grow">${esc(g.text)}</b><button type="button" class="link faint" data-act="rm-del" data-id="${g.id}" aria-label="Delete goal">×</button></div>
-      ${g.shippedWhen ? `<div class="tiny muted" style="margin-top:4px">Shipped when: ${esc(g.shippedWhen)}</div>` : ''}
-      ${hs.map((h) => `<div class="tiny faint" style="margin-top:6px;padding:6px 8px;border-radius:7px;background:var(--surface2)">↳ moved by: ${esc(h.name)} · <span class="accent">${ticksFor(h, g.created || '0000')} ticks</span></div>`).join('')}
-      <div class="row between" style="margin-top:8px"><span class="tiny faint">${g.status === 'shipped' && g.shippedAt ? 'shipped ' + fmtShort(g.shippedAt.slice(0, 10)) : g.due ? fmtShort(g.due) : 'no date'}</span>
-        <span class="row" style="gap:6px">${g.status !== 'backlog' ? `<button type="button" class="link faint" data-act="rm-move" data-id="${g.id}" data-v="${g.status === 'shipped' ? 'dev' : 'backlog'}">←</button>` : ''}${g.status === 'backlog' ? `<button type="button" class="link" data-act="rm-move" data-id="${g.id}" data-v="dev">start →</button>` : g.status === 'dev' ? `<button type="button" class="link" data-act="rm-move" data-id="${g.id}" data-v="shipped">ship ✓</button>` : ''}</span></div></div>`; };
+  const goals = seasonGoals().filter((g) => filter === 'all' || g.areaId === filter);
+  const open = goals.filter((g) => g.status !== 'shipped').sort((a, b) => (a.status === 'dev' ? -1 : 1) - (b.status === 'dev' ? -1 : 1));
+  const done = goals.filter((g) => g.status === 'shipped');
+  const inArea = draft.areaId ? seasonGoals().filter((g) => g.areaId === draft.areaId && g.status !== 'shipped' && g.id !== editId).length : 0;
+  const tipSeen = P().tips?.goals;
   return `${tabs(PLAN_TABS, 'roadmap')}
-  <div class="page-head"><div><span class="lbl">${lbl('roadmap')} · ${sea ? esc(sea.version) + ' ' + esc(sea.name.toLowerCase()) : 'no live season'}</span><h1 style="margin-top:6px">Roadmap</h1><p>your goals this season · max 2 per area</p></div><button type="button" class="btn primary" data-act="rm-form">${showForm ? 'Close' : '+ New goal'}</button></div>
-  ${showForm ? card(`<h2>New goal</h2><div class="grid2" style="margin-top:12px">
-      <label class="field"><span class="lbl">goal</span><input class="input" data-in="rm-draft" data-f="text" value="${esc(draft.text)}" placeholder="e.g. Sign 10 founding stylists" data-autofocus></label>
-      <label class="field"><span class="lbl">area</span><select class="input" data-ch="rm-draft-sel" data-f="areaId"><option value="">choose…</option>${areaOptions(ar, draft.areaId)}</select></label>
-      <label class="field"><span class="lbl">target date</span><input class="input" type="date" data-in="rm-draft" data-f="due" value="${draft.due}"></label>
-      <label class="field"><span class="lbl">what "shipped" means</span><input class="input" data-in="rm-draft" data-f="shippedWhen" value="${esc(draft.shippedWhen)}" placeholder="e.g. 10 signed agreements"></label></div>
-    ${inArea >= 2 ? `<div class="notice" style="margin-top:12px">${esc(areaById(draft.areaId).name)} already has ${inArea} goals in play. Max 2 per area keeps it viable. Park one in the icebox?</div>` : ''}
-    <div class="lbl" style="margin-top:14px">habits that move this goal</div><div class="row wrap" style="margin-top:8px;gap:6px">${st.habits.filter((h) => h.status === 'active').map((h) => `<button type="button" class="chip ${draft.habitIds.includes(h.id) ? 'on' : ''}" data-act="rm-link" data-id="${h.id}">${esc(h.name)}</button>`).join('')}</div>
-    <div class="row" style="margin-top:16px"><button type="button" class="btn primary" data-act="rm-save">Add to backlog</button></div>`, '" style="margin-bottom:16px') : ''}
+  <div class="page-head"><div><span class="lbl">${lbl('goals')} · ${sea ? esc(sea.version) + ' ' + esc(sea.name.toLowerCase()) : 'no live season'}</span><h1 style="margin-top:6px">Goals</h1><p>what you're working towards this season · focus on 1–2 per area</p></div><button type="button" class="btn primary" data-act="rm-form">${showForm ? 'Close' : '+ New goal'}</button></div>
+  ${tipSeen ? '' : tip('goals', 'How goals work', ['A <b>goal</b> is something you\u2019re working towards this season, like "Read 6 novels". A target number is optional.', '<b>Habits</b> (↻) repeat on a schedule. <b>Tasks</b> (◇) are one-off steps you put on a day in <a class="link" href="#/plan/week">Plan your week</a>. Link either to a goal and it shows under that goal on Today.', 'Press <b>+1</b> when you make progress (a book finished, a stylist signed), or let ticks count for you.'])}
+  ${showForm ? card(`<h2>${editId ? 'Edit goal' : 'New goal'}</h2><div class="grid2" style="margin-top:12px">
+      <label class="field"><span class="lbl">goal</span><input class="input" data-in="rm-draft" data-f="text" value="${esc(draft.text)}" placeholder="e.g. Read novels" data-autofocus></label>
+      <label class="field"><span class="lbl">area</span><select class="input" data-ch="rm-draft-sel" data-f="areaId"><option value="">choose…</option>${areaOptions(ar, draft.areaId)}</select></label></div>
+    <div class="row wrap" style="margin-top:12px;gap:10px;align-items:flex-end"><label class="field" style="width:110px"><span class="lbl">target · optional</span><input class="input" type="number" min="1" data-in="rm-draft" data-f="target" value="${esc(draft.target)}" placeholder="e.g. 6"></label><label class="field" style="width:150px"><span class="lbl">unit · optional</span><input class="input" data-in="rm-draft" data-f="unit" value="${esc(draft.unit)}" placeholder="e.g. books"></label><label class="field" style="width:170px"><span class="lbl">by · optional</span><input class="input" type="date" data-in="rm-draft" data-f="due" value="${draft.due}"></label></div>
+    ${inArea >= 2 ? `<div class="notice" style="margin-top:12px">${esc(areaById(draft.areaId).name)} already has ${inArea} goals. That's fine, but 1–2 per area keeps it doable. Park one in the icebox?</div>` : ''}
+    <div class="lbl" style="margin-top:14px">how progress counts</div><div class="seg" style="margin-top:6px">${[['manual', '+1 by hand'], ['ticks', 'from habit ticks and tasks'], ['done', 'done / not done']].map(([v, l]) => `<button type="button" class="${draft.count_by === v ? 'on' : ''}" data-act="rm-countby" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="lbl" style="margin-top:14px">habits that move this goal · optional</div><div class="row wrap" style="margin-top:8px;gap:6px">${st.habits.filter((h) => h.status === 'active').map((h) => `<button type="button" class="chip ${draft.habitIds.includes(h.id) ? 'on' : ''}" data-act="rm-link" data-id="${h.id}">${esc(h.name)}</button>`).join('') || '<span class="tiny faint">No habits yet.</span>'}</div>
+    <div class="row" style="margin-top:16px"><button type="button" class="btn primary" data-act="rm-save">${editId ? 'Save goal' : 'Add goal'}</button><span class="tiny faint">add tasks for it in Plan your week</span></div>`, '" style="margin-bottom:16px') : ''}
   <div class="row wrap" style="gap:6px;margin-bottom:14px"><button type="button" class="chip ${filter === 'all' ? 'on' : ''}" data-act="rm-filter" data-v="all">All</button>${ar.map((x) => `<button type="button" class="chip ${filter === x.id ? 'on' : ''}" data-act="rm-filter" data-v="${x.id}"><span class="dot" style="background:${x.color}"></span>${esc(x.name)}</button>`).join('')}</div>
-  <div class="kanban">${[['backlog', 'Backlog', 'planned, not started'], ['dev', 'In dev', 'working on it now'], ['shipped', 'Shipped', 'done this season']].map(([sid, name, sub]) => { const gs = goals.filter((g) => g.status === sid); return `<div class="col-box"><div class="row between"><span class="lbl ${sid === 'shipped' ? 'ok' : sid === 'dev' ? 'accent' : ''}">${name}</span><span class="lbl">${gs.length}</span></div><div class="tiny faint">${sub}</div>${gs.map(goalCard).join('') || '<div class="tiny faint" style="margin-top:14px">—</div>'}</div>`; }).join('')}</div>`;
+  ${open.length ? `<div class="grid3">${open.map(goalCard).join('')}</div>` : card(empty('No goals yet. A goal is something you\u2019re working towards this season.', '<button type="button" class="btn primary" data-act="rm-form">+ New goal</button>'))}
+  ${done.length ? `<div style="margin-top:20px"><button type="button" class="link" data-act="rm-shipped">${showShipped ? '− hide' : '+ show'} ${done.length} done</button></div>${showShipped ? `<div class="grid3" style="margin-top:10px">${done.map(goalCard).join('')}</div>` : ''}` : ''}`;
+}
+
+/* ---------------- Plan your week ---------------- */
+let planWeek = null;
+on('pw-week', (el) => { planWeek = el.dataset.w; update(() => {}); });
+on('pw-add', (el) => {
+  const t = document.getElementById('pw-text')?.value.trim(); if (!t) return;
+  const v = document.getElementById('pw-goal')?.value || ''; const d = document.getElementById('pw-day')?.value || today();
+  const goalId = v.startsWith('g:') ? v.slice(2) : ''; const areaId = v.startsWith('a:') ? v.slice(2) : goalId ? S().goals.find((g) => g.id === goalId)?.areaId : '';
+  update((s) => s.oneoffs.push({ id: uid(), text: t, goalId, areaId: areaId || '', date: d, done: false, created: today() }));
+  setTimeout(() => document.getElementById('pw-text')?.focus(), 30);
+});
+on('pw-shift', (el) => update((s) => { const o = s.oneoffs.find((x) => x.id === el.dataset.id); o.date = addDays(o.date, Number(el.dataset.v)); delete o.from; }));
+on('pw-dayadd', (el) => { const sel = document.getElementById('pw-day'); if (sel) sel.value = el.dataset.k; document.getElementById('pw-text')?.focus(); });
+
+export function planner() {
+  const st = S(); const cur = wkStart(today()); const w = planWeek || cur; const days = range(w, addDays(w, 6));
+  const goals = seasonGoals().filter((g) => g.status !== 'shipped');
+  const tipSeen = P().tips?.planner;
+  const cols = days.map((k) => { const ts = st.oneoffs.filter((o) => o.date === k); const isT = k === today(); const past = k < today();
+    return `<div class="col-box" style="padding:10px;min-height:220px;${isT ? 'border-color:var(--accent)' : ''}${past ? ';opacity:.6' : ''}"><div class="row between"><b class="small ${isT ? 'accent' : ''}">${fmtDow(k)} ${parseKey(k).getDate()}</b><span class="tiny faint">${isRest(k) ? 'rest' : ts.length ? ts.length : ''}</span></div>
+      ${ts.map((o) => { const ar = areaById(taskArea(o)); const g = o.goalId && st.goals.find((x) => x.id === o.goalId); return `<div class="private" style="margin-top:8px;padding:8px 9px;border-radius:8px;background:var(--surface);border-left:3px solid ${ar.color};font-size:13px;line-height:1.35"><div class="row" style="align-items:flex-start;gap:6px"><button type="button" class="tick ${o.done ? 'on' : ''}" style="width:16px;height:16px;font-size:10px" data-act="task-tick" data-id="${o.id}">${o.done ? '✓' : ''}</button><span class="grow" style="${o.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(o.text)}</span></div>${g ? `<div class="tiny faint" style="margin-top:3px">◎ ${esc(g.text)}</div>` : ''}<div class="row tiny" style="margin-top:4px;gap:8px"><button type="button" class="link faint" data-act="pw-shift" data-id="${o.id}" data-v="-1" title="Move a day earlier">←</button><button type="button" class="link faint" data-act="pw-shift" data-id="${o.id}" data-v="1" title="Move a day later">→</button><span class="grow"></span><button type="button" class="link faint" data-act="task-del" data-id="${o.id}">×</button></div></div>`; }).join('')}
+      ${past ? '' : `<button type="button" class="link tiny" style="margin-top:8px" data-act="pw-dayadd" data-k="${k}">+ task</button>`}</div>`; }).join('');
+  const side = areas().map((ar) => { const gs = goals.filter((g) => g.areaId === ar.id); if (!gs.length) return ''; return gs.map((g) => { const nT = st.oneoffs.filter((o) => o.goalId === g.id && o.date >= w && o.date <= addDays(w, 6)).length; const nH = st.habits.filter((h) => h.goalId === g.id && h.status === 'active').length; const pr = goalProgress(g);
+    return `<div style="padding:9px 0;border-top:1px solid var(--divider)"><div class="row"><span class="dot" style="background:${ar.color}"></span><b class="small grow">${esc(g.text)}</b><span class="tiny faint">${esc(pr.label)}</span></div><div class="tiny ${!nT && !nH ? 'accent' : 'faint'}" style="margin:3px 0 0 16px">${!nT && !nH ? '⚠ nothing planned this week' : [nT ? nT + ' task' + (nT > 1 ? 's' : '') : '', nH ? nH + ' habit' + (nH > 1 ? 's' : '') : ''].filter(Boolean).join(' · ')}</div></div>`; }).join(''); }).join('');
+  return `${tabs(PLAN_TABS, 'week')}
+  <div class="page-head"><div><span class="lbl">plan · your days</span><h1 style="margin-top:6px">Plan your week</h1><p>break each goal into small tasks and put them on a day · habits show up on their own</p></div>
+    <div class="row"><button type="button" class="btn sm" data-act="pw-week" data-w="${addDays(w, -7)}">←</button><span class="chip on">${fmtShort(w)} – ${fmtShort(addDays(w, 6))}</span><button type="button" class="btn sm" data-act="pw-week" data-w="${addDays(w, 7)}">→</button>${w !== cur ? `<button type="button" class="link" data-act="pw-week" data-w="${cur}">this week</button>` : ''}</div></div>
+  ${tipSeen ? '' : tip('planner', 'How planning works', ['On Sunday (or any day), add the small steps for each goal and drop them on a day.', 'They show up on that day\u2019s Today list, under their goal, ready to tick.', 'Didn\u2019t get to one? It moves to the next day by itself, so nothing gets lost.'])}
+  <div class="plan-grid">
+    ${card(`<div class="row wrap" style="gap:8px;margin-bottom:12px"><input class="input" id="pw-text" placeholder="New task, e.g. Learn bars 1–8" data-enter="pw-add" style="flex:2 1 200px"><select class="input" id="pw-goal" style="flex:1 1 160px">${goalOptions()}</select><select class="input" id="pw-day" style="width:130px">${days.filter((k) => k >= today()).map((k) => `<option value="${k}">${fmtDow(k)} ${parseKey(k).getDate()}</option>`).join('') || `<option value="${today()}">today</option>`}</select><button type="button" class="btn primary sm" data-act="pw-add">Add</button></div>
+      <div class="week-cols">${cols}</div>
+      <p class="tiny faint" style="margin:10px 0 0">← → moves a task a day · unticked tasks move to today by themselves</p>`)}
+    ${card(`<h2>Your goals</h2><p class="tiny faint" style="margin:4px 0 6px">⚠ means nothing is planned for it this week. That can be fine.</p>${side || `<div class="small muted">No goals yet. <a class="link" href="#/plan">Add a goal</a></div>`}`)}
+  </div>`;
 }
 
 /* ---------------- Seasons ---------------- */
 const seaField = (f) => (el, v) => { const s = liveSeason(); if (s) { s[f] = v; save({ render: false }); } };
+on('se-len', (el) => { const n = Math.round(Number(el.value)); if (n >= 7 && n <= 365) update(() => (liveSeason().length = n)); });
 onInput('se-theme', seaField('theme')); onInput('se-why', seaField('themeWhy')); onInput('se-not', seaField('notShipping'));
 onInput('se-pm', (el, v) => { const s = liveSeason(); s.premortem[Number(el.dataset.i)][el.dataset.f] = v; save({ render: false }); });
 on('se-pm-add', () => update(() => liveSeason().premortem.push({ reason: '', guard: '' })));
@@ -58,12 +115,12 @@ onInput('se-post', (el, v) => { const s = liveSeason(); s.post ||= {}; s.post[el
 export function seasons() {
   const st = S(), sea = liveSeason(); const t = today();
   if (!sea) return `${tabs(PLAN_TABS, 'seasons')}<div class="page-head"><div><h1>Seasons</h1><p>each season is a new release of you · 60–90 days</p></div></div>${card(empty('No live season right now.', '<a class="btn primary" href="#/plan/new-season">Launch a season</a>'))}${history()}`;
-  const checks = [['dates', 'Pick your dates', true], ['theme', 'Choose your theme', !!sea.theme], ['pm', 'Run a pre-mortem', sea.premortem.some((p) => p.reason)], ['goals', 'Max 2 goals per area in the roadmap', st.goals.some((g) => g.seasonId === sea.id)], ['habits', 'Choose your habit stack', st.habits.some((h) => h.status === 'active')], ['rest', 'Pick your rest day', true], ['ice', 'Review the icebox · promote max 1', !!sea.checks?.ice], ['not', "Write what you're not shipping", !!(sea.notShipping || '').trim()]];
+  const checks = [['dates', 'Pick your dates', true], ['theme', 'Choose your theme', !!sea.theme], ['pm', 'Run a pre-mortem', sea.premortem.some((p) => p.reason)], ['goals', 'Set 1–2 goals per area', st.goals.some((g) => g.seasonId === sea.id)], ['habits', 'Choose your habit stack', st.habits.some((h) => h.status === 'active')], ['rest', 'Pick your rest day', true], ['ice', 'Review the icebox · promote max 1', !!sea.checks?.ice], ['not', "Write what you're not shipping", !!(sea.notShipping || '').trim()]];
   const hs = st.habits.filter((h) => h.status === 'active');
   return `${tabs(PLAN_TABS, 'seasons')}
   <div class="page-head"><div><span class="lbl">${lbl('seasons')}</span><h1 style="margin-top:6px">Your current chapter</h1><p>each season is a new release of you · length chosen each time</p></div><a class="btn" href="#/plan/new-season">↻ Close season, launch next</a></div>
   ${card(`<div class="row wrap between" style="gap:24px"><div><span class="lbl">// release</span><div class="num accent" style="font-size:54px;line-height:1.05">${esc(sea.version)}</div><div class="num" style="font-size:18px">${esc(sea.name.toLowerCase())}_</div></div>
-    <div class="kv" style="min-width:260px"><span class="lbl">status</span><span><span class="chip on" style="height:22px">● Live</span></span><span class="lbl">dates</span><span>${fmtShort(sea.start)} → ${fmtShort(seasonEnd(sea))} · ${sea.length} days</span><span class="lbl">progress</span><span class="row">${bar(seasonDay(sea) / sea.length)}<span class="small">${Math.round((Math.max(0, seasonDay(sea)) / sea.length) * 100)}%</span></span><span class="lbl">rest day</span><span>${DAY_SHORT[Number(P().restDay)]}</span></div></div>`)}
+    <div class="kv" style="min-width:260px"><span class="lbl">status</span><span><span class="chip on" style="height:22px">● Live</span></span><span class="lbl">dates</span><span class="row wrap" style="gap:6px">${fmtShort(sea.start)} → ${fmtShort(seasonEnd(sea))} · <input class="input" type="number" min="7" max="365" style="width:74px;padding:4px 8px" value="${sea.length}" data-ch="se-len" title="Change the season length"> days</span><span class="lbl">progress</span><span class="row">${bar(seasonDay(sea) / sea.length)}<span class="small">${Math.round((Math.max(0, seasonDay(sea)) / sea.length) * 100)}%</span></span><span class="lbl">rest day</span><span>${DAY_SHORT[Number(P().restDay)]}</span></div></div>`)}
   <div class="main-side" style="margin-top:16px">
     ${card(`${head('Launch', 'fill in on day 1')}${checks.map(([id, label, done]) => `<div class="list-row"><button type="button" class="tick ${done ? 'on' : ''}" ${id === 'ice' ? `data-act="se-check" data-id="ice"` : 'disabled'}>${done ? '✓' : ''}</button><span class="small ${done ? 'muted' : ''}">${label}</span></div>`).join('')}`)}
     <div class="col" style="gap:16px">
@@ -122,7 +179,7 @@ export function habits() {
       ${h.mode === 'weekly' ? `<div class="row wrap" style="padding-left:14px"><span class="lbl hide-sm" style="width:60px">target</span><button type="button" class="btn sm" data-act="hb-target" data-id="${h.id}" data-v="-1">−</button><span class="num">${h.target}× / week</span><button type="button" class="btn sm" data-act="hb-target" data-id="${h.id}" data-v="1">+</button><span class="small muted">any days · drops off once you hit it</span></div>` : ''}
       ${h.mode === 'daily' ? `<div class="small muted" style="padding-left:14px">shows every day · on your rest day, misses don't count</div>` : ''}
       <div class="row wrap" style="padding-left:14px;gap:8px"><span class="lbl hide-sm" style="width:60px">set-up</span><input class="input small" style="flex:1 1 220px;padding:6px 10px" value="${esc(h.setup || '')}" placeholder="+ add set-up · optional · e.g. gym bag packed by the door" data-in="hb-setup" data-id="${h.id}">${missForgot(h) >= 3 && !h.setup ? '<span class="tiny accent">↳ missed 3× as "forgot" · a set-up might help</span>' : ''}</div>
-      <div class="row wrap" style="padding-left:14px;gap:8px"><span class="lbl hide-sm" style="width:60px">area</span><select class="input small" style="width:150px;padding:6px 8px" data-ch="hb-area" data-id="${h.id}">${areaOptions(ar, h.areaId)}</select><span class="lbl">moves</span><select class="input small" style="flex:1 1 160px;padding:6px 8px" data-ch="hb-goal" data-id="${h.id}"><option value="">no goal</option>${goals.map((g) => `<option value="${g.id}" ${g.id === h.goalId ? 'selected' : ''}>${esc(g.text)}</option>`).join('')}</select><button type="button" class="link faint" data-act="hb-del" data-id="${h.id}">remove</button></div>
+      <div class="row wrap" style="padding-left:14px;gap:8px"><span class="lbl hide-sm" style="width:60px">area</span><select class="input small" style="width:150px;padding:6px 8px" data-ch="hb-area" data-id="${h.id}">${areaOptions(ar, h.areaId)}</select><span class="lbl">goal</span><select class="input small" style="flex:1 1 160px;padding:6px 8px" data-ch="hb-goal" data-id="${h.id}"><option value="">no goal</option>${goals.filter((g) => g.areaId === h.areaId || !g.areaId).map((g) => `<option value="${g.id}" ${g.id === h.goalId ? 'selected' : ''}>${esc(g.text)}</option>`).join('')}</select><button type="button" class="link faint" data-act="hb-del" data-id="${h.id}">remove</button></div>
       ${ready ? `<div class="row wrap" style="margin-left:14px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb, var(--ok) 12%, transparent);border:1px solid var(--ok)"><span class="ok small">↑ level up?</span><span class="small grow">90%+ for 3 sprints in a row. Make it harder, or mark it shipped if it feels automatic.</span><button type="button" class="btn sm" data-act="hb-harder" data-id="${h.id}">make it harder</button><button type="button" class="btn sm ghost" data-act="hb-ship" data-id="${h.id}">mark as shipped</button><button type="button" class="link faint" data-act="hb-notyet" data-id="${h.id}">not yet</button></div>` : ''}
     </div>`; }).join('')}
     <div style="padding:14px 20px;border-top:1px solid var(--divider)"><button type="button" class="link" data-act="hb-add">+ add a habit</button> <span class="tiny faint">· keep it to 1–2 per area</span></div></section>
@@ -154,6 +211,7 @@ on('ns-decide', (el) => { ns.decide[el.dataset.id] = el.dataset.v; update(() => 
 on('ns-idea', (el) => { ns.ideas[el.dataset.id] = !ns.ideas[el.dataset.id]; update(() => {}); });
 on('ns-carry', (el) => { ns.carry[el.dataset.id] = !ns.carry[el.dataset.id]; update(() => {}); });
 on('ns-len', (el) => { ns.length = Number(el.dataset.v); update(() => {}); });
+onInput('ns-lenin', (el, v) => { const n = Math.round(Number(v)); if (n >= 7 && n <= 365) ns.length = n; });
 on('ns-cancel', () => { ns = null; location.hash = '#/plan/seasons'; });
 on('ns-launch', () => {
   if (!ns.name.trim()) { alert('Give the new season a name.'); return; }
@@ -202,7 +260,7 @@ export function newSeason() {
       <label class="field"><span class="lbl">season name</span><input class="input" data-in="ns-field" data-f="name" value="${esc(ns.name)}" placeholder="e.g. Foundation" data-autofocus></label>
       <label class="field"><span class="lbl">version</span><input class="input" data-in="ns-field" data-f="version" value="${esc(ns.version)}"></label>
       <label class="field"><span class="lbl">start date</span><input class="input" type="date" data-in="ns-field" data-f="start" value="${ns.start}"></label>
-      <div class="field"><span class="lbl">length</span><div class="seg">${[60, 75, 90].map((n) => `<button type="button" class="${ns.length === n ? 'on' : ''}" data-act="ns-len" data-v="${n}">${n} days</button>`).join('')}</div></div></div>
+      <div class="field"><span class="lbl">length</span><div class="row wrap"><div class="seg">${[60, 75, 90].map((n) => `<button type="button" class="${ns.length === n ? 'on' : ''}" data-act="ns-len" data-v="${n}">${n}</button>`).join('')}</div><input class="input" type="number" min="7" max="365" style="width:80px" value="${[60, 75, 90].includes(ns.length) ? '' : ns.length}" placeholder="other" data-in="ns-lenin"><span class="small muted">days</span></div></div></div>
       <label class="field" style="margin-top:14px"><span class="lbl">new theme · one phrase for this chapter</span><input class="input" data-in="ns-field" data-f="theme" value="${esc(ns.theme)}" placeholder="e.g. Many, not one"></label>
       <label class="field" style="margin-top:10px"><span class="lbl">why it matters (optional)</span><textarea class="input" rows="2" data-in="ns-field" data-f="themeWhy">${esc(ns.themeWhy)}</textarea></label>
       <div class="lbl" style="margin-top:14px">pre-mortem · it's the last day and this season flopped. why?</div>
