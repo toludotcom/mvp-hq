@@ -1,0 +1,29 @@
+import { card } from '../ui.js';
+import { areas } from '../logic.js';
+
+const open = new Set();
+import { on } from '../ui.js';
+import { update } from '../store.js';
+on('faq', (el) => { open.has(el.dataset.i) ? open.delete(el.dataset.i) : open.add(el.dataset.i); update(() => {}); });
+
+const RHYTHM = [['daily · 1–5 min', 'Daily standup', 'Quick: tick habits, rate energy 1–7, write one win. Full adds mood, sleep, hours and notes.'], ['sunday · 20 min', 'Sprint review', 'Numbers fill in. Write bugs, fixes, your top 3 and your Word of the week.'], ['any time · 30 sec', '+ Idea', "Park new interests in the icebox. Don't start them yet."], ['each season · 45 min', 'Launch + post-mortem', 'Set the theme, goals and habits, then run a pre-mortem. Close with keep, kill, pivot.']];
+const RULES = [['Never miss twice.', 'Missing one day is fine. The day after, do the smallest version and tick comeback.'], ['Ship fast.', 'Done and messy beats perfect and stuck.'], ['New ideas go on ice.', 'Decide at the next launch, not mid-season.'], ['Max 2 goals per area.', "It's a minimum viable season."], ['Rest is part of the system.', 'Your rest day never counts as missed.']];
+const TOOLS = [['Vision', 'optional', "One line on who you're becoming. It sits at the top of HQ and stays while seasons and themes change."], ['Season theme', '', 'One phrase for the chapter, like "Many, not one". At the end you ask: did I live it?'], ['Pre-mortem', '', "On day one, imagine the season flopped. Write why, and add a guard for each reason."], ['Quick or full check-in', '', "Short on time? Quick takes a minute and still counts. Do full when you can."], ['Miss reasons', '', "Tag why a habit didn't happen. Insights shows your patterns so you fix the right thing."], ['Habits move goals', '', 'Link habits to a goal on the Roadmap. Every tick counts towards it.'], ['Level up', '', "90%+ for 3 sprints? Make the habit harder, or mark it shipped if it's automatic now."], ['Habit set-up', 'optional', 'Make the habit easy to start: gym bag by the door, harp out of its case. Add one in Habit setup if you keep forgetting.'], ['Word of the week', '', 'One scripture to pray and meditate on all week. Write what you receive.'], ['Milestones', '', '300+ to unlock, with bronze, silver and gold, and a few secret ones.'], ['Energy 1–7', '', '1 = drained, 7 = great. Rate how you feel, not how productive you were.']];
+const WORDS = [['season', 'a 60–90 day chapter of your life'], ['theme', 'one phrase that sums up the season'], ['product lines', 'your areas of life'], ['roadmap', 'your goals this season'], ['sprint', 'one week'], ['icebox', 'where new ideas wait'], ['post-mortem', 'the end-of-season review'], ['ship', 'finish it and put it out there'], ['pre-mortem', 'why a season could fail, written on day one'], ['uptime', 'days in a row without missing twice'], ['one-off', 'a task just for one day'], ['level up', 'making a habit harder once it sticks'], ['milestone', 'a badge you unlock by showing up']];
+const FAQ = [['I missed a whole week', "Don't backfill. Skip that review, check in today and tick comeback. The season carries on."], ["A habit isn't working", 'Check its miss reasons in Insights. Tired? Move it earlier. No time? Make it smaller or set it to "× a week". Still stuck at the end of the season? Pivot or kill it in the post-mortem.'], ['I want to start something new', 'Put it on ice. If it still pulls at you at the next launch, promote it.'], ['My score is low and I feel behind', '50% across seven areas is still more than zero in seven areas. Look at the trend, not the day.'], ["I'm short on time today", 'Do a Quick check-in. It takes a minute and still keeps your uptime safe.']];
+
+export function render() {
+  const n = areas().length;
+  return `
+  <div class="page-head"><div><span class="lbl">start here</span><h1 style="margin-top:6px">How this works</h1><p style="max-width:720px">Run your life like a startup. You don't have to pick one thing: split life into ${n || 'a few'} areas, give each a small habit, and work in seasons of 60–90 days. Small, imperfect versions count.</p></div></div>
+  <span class="lbl">the rhythm</span>
+  <div class="grid4" style="margin-top:10px">${RHYTHM.map(([w, t, d]) => card(`<span class="lbl accent">${w}</span><h3 style="margin-top:6px">${t}</h3><p class="small muted" style="margin:6px 0 0">${d}</p>`)).join('')}</div>
+  <div class="lbl" style="margin-top:24px">the rules</div>
+  <div class="col" style="margin-top:10px;gap:8px">${RULES.map(([b, d], i) => `<div class="card" style="padding:12px 16px"><span class="num accent">0${i + 1}</span> <b>${b}</b> <span class="muted">${d}</span></div>`).join('')}</div>
+  <div class="lbl" style="margin-top:24px">your tools</div>
+  <div class="grid3" style="margin-top:10px">${TOOLS.map(([t, o, d]) => card(`<div class="row"><span class="dot" style="background:var(--accent)"></span><b>${t}</b>${o ? `<span class="lbl">${o}</span>` : ''}</div><p class="small muted" style="margin:6px 0 0">${d}</p>`)).join('')}</div>
+  <div class="lbl" style="margin-top:24px">what the words mean</div>
+  <div class="grid3" style="margin-top:10px;gap:8px">${WORDS.map(([w, d]) => `<div class="card" style="padding:10px 14px"><span class="accent" style="font-family:var(--font-label)">${w}</span> <span class="small muted">· ${d}</span></div>`).join('')}</div>
+  <div class="lbl" style="margin-top:24px">when things go off track</div>
+  <div class="col" style="margin-top:10px;gap:8px">${FAQ.map(([q, a], i) => `<div class="card" style="padding:12px 16px"><button type="button" class="row between" style="width:100%;background:none;border:0;padding:0;text-align:left" data-act="faq" data-i="${i}"><b>${q}</b><span class="faint">${open.has(String(i)) ? '−' : '+'}</span></button>${open.has(String(i)) ? `<p class="small muted" style="margin:8px 0 0">${a}</p>` : ''}</div>`).join('')}</div>`;
+}

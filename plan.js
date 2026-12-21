@@ -1,0 +1,213 @@
+import { update, save, makeHabit } from '../store.js';
+import { esc, today, addDays, fmtShort, range, DAY_SHORT, uid, diffDays } from '../util.js';
+import { S, P, areas, areaById, liveSeason, pastSeasons, seasonEnd, seasonDay, daysLeft, habitRate, rangeScore, avgOf, readyToLevel, wkStart, dueOn, ci, lbl } from '../logic.js';
+import { on, onInput, card, head, bar, areaTag, areaDot, empty, tabs, PLAN_TABS, scheduleText, daysPicker, areaOptions, confetti } from '../ui.js';
+
+/* ---------------- Roadmap ---------------- */
+let filter = 'all', showForm = false, draft = { text: '', areaId: '', due: '', shippedWhen: '', habitIds: [] };
+on('rm-filter', (el) => { filter = el.dataset.v; update(() => {}); });
+on('rm-form', () => { showForm = !showForm; update(() => {}); });
+onInput('rm-draft', (el, v) => { draft[el.dataset.f] = v; });
+on('rm-draft-sel', (el) => { draft[el.dataset.f] = el.value; update(() => {}); });
+on('rm-link', (el) => { const i = draft.habitIds.indexOf(el.dataset.id); i >= 0 ? draft.habitIds.splice(i, 1) : draft.habitIds.push(el.dataset.id); update(() => {}); });
+on('rm-save', () => {
+  if (!draft.text.trim()) return;
+  const sea = liveSeason();
+  update((s) => { const id = uid(); s.goals.push({ id, text: draft.text.trim(), areaId: draft.areaId || areas()[0]?.id || '', due: draft.due, shippedWhen: draft.shippedWhen, status: 'backlog', seasonId: sea?.id || '', created: today() }); s.habits.forEach((h) => { if (draft.habitIds.includes(h.id)) h.goalId = id; }); });
+  draft = { text: '', areaId: '', due: '', shippedWhen: '', habitIds: [] }; showForm = false; update(() => {});
+});
+on('rm-move', (el) => update((s) => { const g = s.goals.find((x) => x.id === el.dataset.id); if (!g) return; g.status = el.dataset.v; if (g.status === 'shipped') g.shippedAt = new Date().toISOString(); else delete g.shippedAt; }));
+on('rm-del', (el) => { if (!confirm('Delete this goal?')) return; update((s) => { s.goals = s.goals.filter((x) => x.id !== el.dataset.id); s.habits.forEach((h) => { if (h.goalId === el.dataset.id) h.goalId = ''; }); }); });
+
+function ticksFor(h, from) { let n = 0; for (const k of Object.keys(S().checkins)) if (k >= from && S().checkins[k].ticks?.[h.id]) n++; return n; }
+
+export function roadmap() {
+  const st = S(), sea = liveSeason(); const ar = areas();
+  const goals = st.goals.filter((g) => (!sea || g.seasonId === sea.id || !g.seasonId) && (filter === 'all' || g.areaId === filter));
+  const inArea = draft.areaId ? st.goals.filter((g) => g.areaId === draft.areaId && g.status !== 'shipped' && (!sea || g.seasonId === sea.id)).length : 0;
+  const goalCard = (g) => { const hs = st.habits.filter((h) => h.goalId === g.id);
+    return `<div class="goal"><div class="row" style="align-items:flex-start">${areaDot(g.areaId)}<b class="small grow">${esc(g.text)}</b><button type="button" class="link faint" data-act="rm-del" data-id="${g.id}" aria-label="Delete goal">×</button></div>
+      ${g.shippedWhen ? `<div class="tiny muted" style="margin-top:4px">Shipped when: ${esc(g.shippedWhen)}</div>` : ''}
+      ${hs.map((h) => `<div class="tiny faint" style="margin-top:6px;padding:6px 8px;border-radius:7px;background:var(--surface2)">↳ moved by: ${esc(h.name)} · <span class="accent">${ticksFor(h, g.created || '0000')} ticks</span></div>`).join('')}
+      <div class="row between" style="margin-top:8px"><span class="tiny faint">${g.status === 'shipped' && g.shippedAt ? 'shipped ' + fmtShort(g.shippedAt.slice(0, 10)) : g.due ? fmtShort(g.due) : 'no date'}</span>
+        <span class="row" style="gap:6px">${g.status !== 'backlog' ? `<button type="button" class="link faint" data-act="rm-move" data-id="${g.id}" data-v="${g.status === 'shipped' ? 'dev' : 'backlog'}">←</button>` : ''}${g.status === 'backlog' ? `<button type="button" class="link" data-act="rm-move" data-id="${g.id}" data-v="dev">start →</button>` : g.status === 'dev' ? `<button type="button" class="link" data-act="rm-move" data-id="${g.id}" data-v="shipped">ship ✓</button>` : ''}</span></div></div>`; };
+  return `${tabs(PLAN_TABS, 'roadmap')}
+  <div class="page-head"><div><span class="lbl">${lbl('roadmap')} · ${sea ? esc(sea.version) + ' ' + esc(sea.name.toLowerCase()) : 'no live season'}</span><h1 style="margin-top:6px">Roadmap</h1><p>your goals this season · max 2 per area</p></div><button type="button" class="btn primary" data-act="rm-form">${showForm ? 'Close' : '+ New goal'}</button></div>
+  ${showForm ? card(`<h2>New goal</h2><div class="grid2" style="margin-top:12px">
+      <label class="field"><span class="lbl">goal</span><input class="input" data-in="rm-draft" data-f="text" value="${esc(draft.text)}" placeholder="e.g. Sign 10 founding stylists" data-autofocus></label>
+      <label class="field"><span class="lbl">area</span><select class="input" data-ch="rm-draft-sel" data-f="areaId"><option value="">choose…</option>${areaOptions(ar, draft.areaId)}</select></label>
+      <label class="field"><span class="lbl">target date</span><input class="input" type="date" data-in="rm-draft" data-f="due" value="${draft.due}"></label>
+      <label class="field"><span class="lbl">what "shipped" means</span><input class="input" data-in="rm-draft" data-f="shippedWhen" value="${esc(draft.shippedWhen)}" placeholder="e.g. 10 signed agreements"></label></div>
+    ${inArea >= 2 ? `<div class="notice" style="margin-top:12px">${esc(areaById(draft.areaId).name)} already has ${inArea} goals in play. Max 2 per area keeps it viable. Park one in the icebox?</div>` : ''}
+    <div class="lbl" style="margin-top:14px">habits that move this goal</div><div class="row wrap" style="margin-top:8px;gap:6px">${st.habits.filter((h) => h.status === 'active').map((h) => `<button type="button" class="chip ${draft.habitIds.includes(h.id) ? 'on' : ''}" data-act="rm-link" data-id="${h.id}">${esc(h.name)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:16px"><button type="button" class="btn primary" data-act="rm-save">Add to backlog</button></div>`, '" style="margin-bottom:16px') : ''}
+  <div class="row wrap" style="gap:6px;margin-bottom:14px"><button type="button" class="chip ${filter === 'all' ? 'on' : ''}" data-act="rm-filter" data-v="all">All</button>${ar.map((x) => `<button type="button" class="chip ${filter === x.id ? 'on' : ''}" data-act="rm-filter" data-v="${x.id}"><span class="dot" style="background:${x.color}"></span>${esc(x.name)}</button>`).join('')}</div>
+  <div class="kanban">${[['backlog', 'Backlog', 'planned, not started'], ['dev', 'In dev', 'working on it now'], ['shipped', 'Shipped', 'done this season']].map(([sid, name, sub]) => { const gs = goals.filter((g) => g.status === sid); return `<div class="col-box"><div class="row between"><span class="lbl ${sid === 'shipped' ? 'ok' : sid === 'dev' ? 'accent' : ''}">${name}</span><span class="lbl">${gs.length}</span></div><div class="tiny faint">${sub}</div>${gs.map(goalCard).join('') || '<div class="tiny faint" style="margin-top:14px">—</div>'}</div>`; }).join('')}</div>`;
+}
+
+/* ---------------- Seasons ---------------- */
+const seaField = (f) => (el, v) => { const s = liveSeason(); if (s) { s[f] = v; save({ render: false }); } };
+onInput('se-theme', seaField('theme')); onInput('se-why', seaField('themeWhy')); onInput('se-not', seaField('notShipping'));
+onInput('se-pm', (el, v) => { const s = liveSeason(); s.premortem[Number(el.dataset.i)][el.dataset.f] = v; save({ render: false }); });
+on('se-pm-add', () => update(() => liveSeason().premortem.push({ reason: '', guard: '' })));
+on('se-pm-del', (el) => update(() => liveSeason().premortem.splice(Number(el.dataset.i), 1)));
+on('se-check', (el) => update(() => { const s = liveSeason(); s.checks ||= {}; s.checks[el.dataset.id] = !s.checks[el.dataset.id]; }));
+on('se-lived', (el) => update(() => { const s = liveSeason(); s.post ||= {}; s.post.lived = el.dataset.v; }));
+onInput('se-post', (el, v) => { const s = liveSeason(); s.post ||= {}; s.post[el.dataset.f] = v; save({ render: false }); });
+
+export function seasons() {
+  const st = S(), sea = liveSeason(); const t = today();
+  if (!sea) return `${tabs(PLAN_TABS, 'seasons')}<div class="page-head"><div><h1>Seasons</h1><p>each season is a new release of you · 60–90 days</p></div></div>${card(empty('No live season right now.', '<a class="btn primary" href="#/plan/new-season">Launch a season</a>'))}${history()}`;
+  const checks = [['dates', 'Pick your dates', true], ['theme', 'Choose your theme', !!sea.theme], ['pm', 'Run a pre-mortem', sea.premortem.some((p) => p.reason)], ['goals', 'Max 2 goals per area in the roadmap', st.goals.some((g) => g.seasonId === sea.id)], ['habits', 'Choose your habit stack', st.habits.some((h) => h.status === 'active')], ['rest', 'Pick your rest day', true], ['ice', 'Review the icebox · promote max 1', !!sea.checks?.ice], ['not', "Write what you're not shipping", !!(sea.notShipping || '').trim()]];
+  const hs = st.habits.filter((h) => h.status === 'active');
+  return `${tabs(PLAN_TABS, 'seasons')}
+  <div class="page-head"><div><span class="lbl">${lbl('seasons')}</span><h1 style="margin-top:6px">Your current chapter</h1><p>each season is a new release of you · length chosen each time</p></div><a class="btn" href="#/plan/new-season">↻ Close season, launch next</a></div>
+  ${card(`<div class="row wrap between" style="gap:24px"><div><span class="lbl">// release</span><div class="num accent" style="font-size:54px;line-height:1.05">${esc(sea.version)}</div><div class="num" style="font-size:18px">${esc(sea.name.toLowerCase())}_</div></div>
+    <div class="kv" style="min-width:260px"><span class="lbl">status</span><span><span class="chip on" style="height:22px">● Live</span></span><span class="lbl">dates</span><span>${fmtShort(sea.start)} → ${fmtShort(seasonEnd(sea))} · ${sea.length} days</span><span class="lbl">progress</span><span class="row">${bar(seasonDay(sea) / sea.length)}<span class="small">${Math.round((Math.max(0, seasonDay(sea)) / sea.length) * 100)}%</span></span><span class="lbl">rest day</span><span>${DAY_SHORT[Number(P().restDay)]}</span></div></div>`)}
+  <div class="main-side" style="margin-top:16px">
+    ${card(`${head('Launch', 'fill in on day 1')}${checks.map(([id, label, done]) => `<div class="list-row"><button type="button" class="tick ${done ? 'on' : ''}" ${id === 'ice' ? `data-act="se-check" data-id="ice"` : 'disabled'}>${done ? '✓' : ''}</button><span class="small ${done ? 'muted' : ''}">${label}</span></div>`).join('')}`)}
+    <div class="col" style="gap:16px">
+      ${card(`<span class="lbl">// theme · one phrase for this season</span><input class="input" style="margin-top:8px;font-size:16px" value="${esc(sea.theme)}" data-in="se-theme" placeholder="e.g. Many, not one"><textarea class="input" style="margin-top:8px" rows="2" data-in="se-why" placeholder="Why it matters (optional)">${esc(sea.themeWhy || '')}</textarea>
+        <div class="lbl" style="margin-top:16px">// pre-mortem · it's ${fmtShort(seasonEnd(sea)).toLowerCase()} and ${esc(sea.version)} flopped. why?</div>
+        <div class="private">${sea.premortem.map((p, i) => `<div class="row wrap" style="margin-top:8px;gap:6px"><input class="input" style="flex:1 1 180px" value="${esc(p.reason)}" placeholder="What went wrong" data-in="se-pm" data-i="${i}" data-f="reason"><span class="faint">→</span><input class="input" style="flex:1 1 180px" value="${esc(p.guard)}" placeholder="Guard: what I'll do" data-in="se-pm" data-i="${i}" data-f="guard"><button type="button" class="link faint" data-act="se-pm-del" data-i="${i}">×</button></div>`).join('')}</div>
+        <button type="button" class="link" style="margin-top:8px" data-act="se-pm-add">+ add a reason</button>
+        <div class="lbl" style="margin-top:16px">// not shipping this season</div><textarea class="input" style="margin-top:8px" rows="2" data-in="se-not" placeholder="Parked on purpose…">${esc(sea.notShipping || '')}</textarea>`)}
+    </div>
+  </div>
+  ${card(`${head('Habit stack', 'small habits per area · daily, set days or × a week', '<a class="link" href="#/plan/habits">edit schedule →</a>')}
+    <div style="overflow-x:auto"><table class="table"><thead><tr><th>area</th><th>habit</th><th class="hide-sm">schedule</th><th style="width:30%">hit rate</th></tr></thead><tbody>
+    ${hs.map((h) => { const r = habitRate(h, sea.start, t); return `<tr><td>${areaTag(h.areaId)}</td><td>${esc(h.name)} ${readyToLevel(h) ? '<span class="chip on" style="height:20px;font-size:11px">↑ ready to level up</span>' : ''}</td><td class="hide-sm small muted">${scheduleText(h)}</td><td><div class="row">${bar(r, areaById(h.areaId).color)}<span class="small" style="width:40px">${r == null ? '—' : Math.round(r * 100) + '%'}</span></div></td></tr>`; }).join('') || '<tr><td colspan="4" class="faint">No habits yet.</td></tr>'}
+    </tbody></table></div>`, '" style="margin-top:16px')}
+  ${card(`${head('Post-mortem', 'fill in on the last day · then archive and ship the next season')}
+    <div class="grid3">${[['keep', 'Keep', 'what worked, carry it over'], ['kill', 'Kill', "what you're dropping, no guilt"], ['pivot', 'Pivot', 'what stays but changes shape']].map(([f, n, ph]) => `<label class="field"><span class="lbl">${n}</span><textarea class="input private" rows="3" data-in="se-post" data-f="${f}" placeholder="${ph}">${esc(sea.post?.[f] || '')}</textarea></label>`).join('')}</div>
+    <div class="row wrap" style="margin-top:14px"><span class="small">Did I live the theme?</span><div class="seg">${['yes', 'partly', 'no'].map((v) => `<button type="button" class="${sea.post?.lived === v ? 'on' : ''}" data-act="se-lived" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div>`, '" style="margin-top:16px')}
+  ${history()}`;
+}
+function history() {
+  const past = pastSeasons();
+  return `<div style="margin-top:22px"><h2>Release history</h2><span class="lbl">past seasons, archived</span></div><div class="grid3" style="margin-top:12px">${past.map((s) => { const sc = rangeScore(s.start, seasonEnd(s)); const en = avgOf('energy', s.start, seasonEnd(s)); const gs = S().goals.filter((g) => g.seasonId === s.id); return card(`<span class="lbl">// release</span><div class="num accent" style="font-size:28px">${esc(s.version)} <span style="font-size:14px;color:var(--text)">${esc(s.name.toLowerCase())}</span></div><div class="tiny muted" style="margin-top:8px">${fmtShort(s.start)} → ${fmtShort(seasonEnd(s))} · archived</div><div class="small" style="margin-top:6px">habits ${sc.rate == null ? '—' : Math.round(sc.rate * 100) + '%'} · energy ${en == null ? '—' : en.toFixed(1)}/7 · ${gs.filter((g) => g.status === 'shipped').length}/${gs.length} goals</div><div class="tiny accent" style="margin-top:4px">${s.theme ? 'theme: ' + esc(s.theme) : ''}${s.post?.lived ? ' · lived it: ' + s.post.lived : ''}</div>`); }).join('') || '<div class="tiny faint">Next releases land here.</div>'}</div>`;
+}
+
+/* ---------------- Habit setup ---------------- */
+const H = (id) => S().habits.find((h) => h.id === id);
+onInput('hb-name', (el, v) => { H(el.dataset.id).name = v; save({ render: false }); });
+onInput('hb-setup', (el, v) => { H(el.dataset.id).setup = v; save({ render: false }); });
+on('hb-area', (el) => update(() => (H(el.dataset.id).areaId = el.value)));
+on('hb-goal', (el) => update(() => (H(el.dataset.id).goalId = el.value)));
+on('hb-mode', (el) => update(() => (H(el.dataset.id).mode = el.dataset.v)));
+on('hb-day', (el) => update(() => { const h = H(el.dataset.id); h.days = [...(h.days || [0, 0, 0, 0, 0, 0, 0])]; h.days[Number(el.dataset.i)] = h.days[Number(el.dataset.i)] ? 0 : 1; }));
+on('hb-target', (el) => update(() => { const h = H(el.dataset.id); h.target = Math.max(1, Math.min(7, (h.target || 3) + Number(el.dataset.v))); }));
+on('hb-add', () => update((s) => { const sea = liveSeason(); s.habits.push(makeHabit({ name: 'New habit', areaId: areas()[0]?.id, seasons: sea ? [sea.id] : [] })); if (sea && seasonDay(sea) > 1) s.stats.habitsAdded = (s.stats.habitsAdded || 0) + 1; }));
+on('hb-del', (el) => { if (!confirm('Remove this habit? Its past ticks stay in your history.')) return; update((s) => { const h = H(el.dataset.id); h.status = 'killed'; h.ended = today(); s.stats.habitsKilled = (s.stats.habitsKilled || 0) + 1; }); });
+on('hb-harder', (el) => update(() => { const h = H(el.dataset.id); h.levelAsked = wkStart(today()); h.level = 'harder'; setTimeout(() => document.querySelector(`[data-in="hb-name"][data-id="${h.id}"]`)?.focus(), 50); }));
+on('hb-ship', (el) => update(() => { const h = H(el.dataset.id); h.status = 'shipped'; h.ended = today(); }));
+on('hb-notyet', (el) => update(() => (H(el.dataset.id).levelAsked = wkStart(today()))));
+on('hb-oneoff', () => { const t = document.getElementById('hb-oo')?.value.trim(), d = document.getElementById('hb-oo-date')?.value, a = document.getElementById('hb-oo-area')?.value; if (!t || !d) return; update((s) => s.oneoffs.push({ id: uid(), text: t, date: d, areaId: a || '', done: false, created: today() })); });
+on('oo-del', (el) => update((s) => { s.oneoffs = s.oneoffs.filter((o) => o.id !== el.dataset.id); }));
+
+export function habits() {
+  const st = S(); const hs = st.habits.filter((h) => h.status === 'active'); const ar = areas(); const sea = liveSeason();
+  const ws = wkStart(today()); const week = range(ws, addDays(ws, 6));
+  const goals = st.goals.filter((g) => g.status !== 'shipped');
+  const upcoming = st.oneoffs.filter((o) => o.date >= today()).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 12);
+  return `${tabs(PLAN_TABS, 'seasons')}
+  <div class="page-head"><div><span class="lbl">${sea ? esc(sea.version) + ' ' + esc(sea.name.toLowerCase()) + ' / ' : ''}habit stack</span><h1 style="margin-top:6px">Set up your habits</h1><p>choose how often each one shows up · you can change this mid-season</p></div><a class="btn" href="#/plan/seasons">← Back to season</a></div>
+  <div class="main-side">
+    <section class="card flat"><div class="row between" style="padding:18px 20px 8px"><h2>Habit stack</h2><span class="lbl">saves as you go</span></div>
+    ${hs.map((h) => { const ready = readyToLevel(h); const goal = st.goals.find((g) => g.id === h.goalId); return `<div style="padding:16px 20px;border-top:1px solid var(--divider)" class="col">
+      <div class="row wrap" style="gap:10px"><span class="area-bar" style="background:${areaById(h.areaId).color};height:30px"></span>
+        <div class="grow" style="flex:1 1 200px"><input class="input" style="font-weight:600;padding:6px 10px" value="${esc(h.name)}" data-in="hb-name" data-id="${h.id}"><div class="tiny faint" style="margin-top:4px">${areaTag(h.areaId)}${goal ? ' · moves: ' + esc(goal.text) : ''}</div></div>
+        <div class="seg">${[['daily', 'every day'], ['days', 'set days'], ['weekly', '× a week']].map(([m, l]) => `<button type="button" class="${h.mode === m ? 'on' : ''}" data-act="hb-mode" data-id="${h.id}" data-v="${m}">${l}</button>`).join('')}</div></div>
+      ${h.mode === 'days' ? `<div class="row wrap" style="padding-left:14px"><span class="lbl hide-sm" style="width:60px">days</span>${daysPicker(h.days, 'hb-day', h.id)}</div>` : ''}
+      ${h.mode === 'weekly' ? `<div class="row wrap" style="padding-left:14px"><span class="lbl hide-sm" style="width:60px">target</span><button type="button" class="btn sm" data-act="hb-target" data-id="${h.id}" data-v="-1">−</button><span class="num">${h.target}× / week</span><button type="button" class="btn sm" data-act="hb-target" data-id="${h.id}" data-v="1">+</button><span class="small muted">any days · drops off once you hit it</span></div>` : ''}
+      ${h.mode === 'daily' ? `<div class="small muted" style="padding-left:14px">shows every day · on your rest day, misses don't count</div>` : ''}
+      <div class="row wrap" style="padding-left:14px;gap:8px"><span class="lbl hide-sm" style="width:60px">set-up</span><input class="input small" style="flex:1 1 220px;padding:6px 10px" value="${esc(h.setup || '')}" placeholder="+ add set-up · optional · e.g. gym bag packed by the door" data-in="hb-setup" data-id="${h.id}">${missForgot(h) >= 3 && !h.setup ? '<span class="tiny accent">↳ missed 3× as "forgot" · a set-up might help</span>' : ''}</div>
+      <div class="row wrap" style="padding-left:14px;gap:8px"><span class="lbl hide-sm" style="width:60px">area</span><select class="input small" style="width:150px;padding:6px 8px" data-ch="hb-area" data-id="${h.id}">${areaOptions(ar, h.areaId)}</select><span class="lbl">moves</span><select class="input small" style="flex:1 1 160px;padding:6px 8px" data-ch="hb-goal" data-id="${h.id}"><option value="">no goal</option>${goals.map((g) => `<option value="${g.id}" ${g.id === h.goalId ? 'selected' : ''}>${esc(g.text)}</option>`).join('')}</select><button type="button" class="link faint" data-act="hb-del" data-id="${h.id}">remove</button></div>
+      ${ready ? `<div class="row wrap" style="margin-left:14px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb, var(--ok) 12%, transparent);border:1px solid var(--ok)"><span class="ok small">↑ level up?</span><span class="small grow">90%+ for 3 sprints in a row. Make it harder, or mark it shipped if it feels automatic.</span><button type="button" class="btn sm" data-act="hb-harder" data-id="${h.id}">make it harder</button><button type="button" class="btn sm ghost" data-act="hb-ship" data-id="${h.id}">mark as shipped</button><button type="button" class="link faint" data-act="hb-notyet" data-id="${h.id}">not yet</button></div>` : ''}
+    </div>`; }).join('')}
+    <div style="padding:14px 20px;border-top:1px solid var(--divider)"><button type="button" class="link" data-act="hb-add">+ add a habit</button> <span class="tiny faint">· keep it to 1–2 per area</span></div></section>
+    <div class="col" style="gap:16px">
+      ${card(`${head('Your week at a glance', 'what shows on each day')}${week.map((k, i) => { const d = hs.filter((h) => h.mode !== 'weekly' && dueOn(h, k)); return `<div class="row small" style="margin-top:6px"><span class="lbl" style="width:34px">${DAY_SHORT[i].toLowerCase()}</span><span class="row grow" style="gap:4px">${d.map((h) => `<span style="width:14px;height:8px;border-radius:2px;background:${areaById(h.areaId).color}" title="${esc(h.name)}"></span>`).join('')}</span><span class="faint tiny">${d.length}${i === Number(P().restDay) ? ' · rest day' : ''}</span></div>`; }).join('')}
+        <div class="tiny faint" style="margin-top:10px">"× a week" habits show every day until done, so they aren't counted here.</div>`)}
+      ${card(`${head('Planned one-offs', 'tasks for a specific day · add from here or the check-in')}<div class="private">${upcoming.map((o) => `<div class="list-row small"><span class="lbl" style="width:56px">${o.date === today() ? 'today' : fmtShort(o.date).toLowerCase()}</span><span class="grow">${esc(o.text)}</span>${o.areaId ? areaDot(o.areaId) : ''}<button type="button" class="link faint" data-act="oo-del" data-id="${o.id}">×</button></div>`).join('') || '<div class="tiny faint">Nothing planned.</div>'}</div>
+        <div class="col" style="margin-top:10px;gap:6px"><input class="input" id="hb-oo" placeholder="New task…"><div class="row"><input class="input" type="date" id="hb-oo-date" value="${addDays(today(), 1)}"><select class="input" id="hb-oo-area"><option value="">area</option>${areaOptions(ar)}</select><button type="button" class="btn sm" data-act="hb-oneoff">Add</button></div></div>`)}
+    </div>
+  </div>`;
+}
+function missForgot(h) { let n = 0; for (const c of Object.values(S().checkins)) if (c.miss?.[h.id] === 'forgot') n++; return n; }
+
+/* ---------------- Close season, launch next ---------------- */
+let ns = null;
+function nextVersion() { const v = liveSeason()?.version || pastSeasons()[0]?.version; if (!v) return 'v1.0'; const m = v.match(/v?(\d+)\.(\d+)/); return m ? `v${m[1]}.${Number(m[2]) + 1}` : v + '.1'; }
+function initNs() {
+  const sea = liveSeason();
+  ns = { step: sea ? 1 : 4, lived: sea?.post?.lived || '', lesson: sea?.post?.lesson || '', decide: {}, pivotName: {}, ideas: Object.fromEntries(S().ideas.filter((i) => i.status === 'ice').map((i) => [i.id, !!i.next])), carry: Object.fromEntries(S().goals.filter((g) => sea && g.seasonId === sea.id && g.status !== 'shipped').map((g) => [g.id, true])),
+    name: '', version: nextVersion(), start: today(), length: 90, theme: '', themeWhy: '', pm: [{ reason: '', guard: '' }, { reason: '', guard: '' }] };
+  S().habits.filter((h) => h.status === 'active').forEach((h) => (ns.decide[h.id] = 'keep'));
+}
+on('ns-step', (el) => { ns.step = Number(el.dataset.v); update(() => {}); });
+on('ns-lived', (el) => { ns.lived = el.dataset.v; update(() => {}); });
+onInput('ns-field', (el, v) => { ns[el.dataset.f] = v; });
+onInput('ns-pivot', (el, v) => { ns.pivotName[el.dataset.id] = v; });
+onInput('ns-pm', (el, v) => { ns.pm[Number(el.dataset.i)][el.dataset.f] = v; });
+on('ns-decide', (el) => { ns.decide[el.dataset.id] = el.dataset.v; update(() => {}); });
+on('ns-idea', (el) => { ns.ideas[el.dataset.id] = !ns.ideas[el.dataset.id]; update(() => {}); });
+on('ns-carry', (el) => { ns.carry[el.dataset.id] = !ns.carry[el.dataset.id]; update(() => {}); });
+on('ns-len', (el) => { ns.length = Number(el.dataset.v); update(() => {}); });
+on('ns-cancel', () => { ns = null; location.hash = '#/plan/seasons'; });
+on('ns-launch', () => {
+  if (!ns.name.trim()) { alert('Give the new season a name.'); return; }
+  const old = liveSeason(); const id = uid(); const v = ns.version;
+  update((s) => {
+    if (old) { old.status = 'shipped'; old.post = { ...(old.post || {}), lived: ns.lived, lesson: ns.lesson }; }
+    s.habits.filter((h) => h.status === 'active').forEach((h) => {
+      const d = ns.decide[h.id] || 'keep';
+      if (d === 'keep') { h.seasons = [...(h.seasons || []), id]; if (old) s.stats.habitsCarried = (s.stats.habitsCarried || 0) + 1; }
+      if (d === 'kill') { h.status = 'killed'; h.ended = ns.start; s.stats.habitsKilled = (s.stats.habitsKilled || 0) + 1; }
+      if (d === 'pivot') { h.status = 'pivoted'; h.ended = ns.start; s.stats.habitsPivoted = (s.stats.habitsPivoted || 0) + 1; s.habits.push(makeHabit({ name: ns.pivotName[h.id] || h.name, areaId: h.areaId, mode: h.mode, days: h.days, target: h.target, seasons: [id] })); }
+    });
+    s.goals.forEach((g) => { if (ns.carry[g.id]) g.seasonId = id; });
+    s.ideas.forEach((i) => { if (ns.ideas[i.id]) { i.status = 'promoted'; s.goals.push({ id: uid(), text: i.text, areaId: i.areaId || areas()[0]?.id, due: '', shippedWhen: '', status: 'backlog', seasonId: id, created: today(), fromIdea: i.id }); } });
+    s.seasons.push({ id, version: v, name: ns.name.trim(), start: ns.start, length: ns.length, theme: ns.theme, themeWhy: ns.themeWhy, premortem: ns.pm.filter((p) => p.reason || p.guard), notShipping: '', status: 'live', checks: {}, post: {} });
+  });
+  ns = null; confetti();
+  const pop = document.createElement('div'); pop.className = 'launch-pop'; pop.innerHTML = `<div class="card" style="text-align:center;padding:30px 40px"><div class="num accent" style="font-size:48px">${esc(v)}</div><h2 style="margin-top:6px">is live</h2><p class="muted">New season, new release of you.</p></div>`;
+  document.body.appendChild(pop); setTimeout(() => pop.remove(), 2600); pop.onclick = () => pop.remove();
+  location.hash = '#/hq';
+});
+
+export function newSeason() {
+  if (!ns) initNs();
+  const st = S(), sea = liveSeason(); const t = today();
+  const steps = sea ? ['Post-mortem', 'Habits', 'Icebox', 'Launch'] : ['Launch'];
+  const stepNav = `<div class="grid4" style="margin-bottom:16px">${(sea ? steps : []).map((n, i) => `<button type="button" class="card" style="padding:10px 14px;text-align:left;${ns.step === i + 1 ? 'border-color:var(--accent)' : ''}" data-act="ns-step" data-v="${i + 1}"><span class="lbl ${ns.step === i + 1 ? 'accent' : ''}">0${i + 1}</span><div class="small" style="font-weight:600">${n}</div></button>`).join('')}</div>`;
+  let body = '';
+  if (ns.step === 1 && sea) {
+    const sc = rangeScore(sea.start, seasonEnd(sea)); const en = avgOf('energy', sea.start, seasonEnd(sea)); const gs = st.goals.filter((g) => g.seasonId === sea.id);
+    const words = Object.entries(st.words).filter(([k, w]) => w.ref && k >= sea.start && k <= seasonEnd(sea)).length;
+    body = card(`<h2>How ${esc(sea.version)} went</h2><div class="grid4" style="margin-top:14px">${[['habits', sc.rate == null ? '—' : Math.round(sc.rate * 100) + '%'], ['goals shipped', gs.filter((g) => g.status === 'shipped').length + '/' + gs.length], ['avg energy', en == null ? '—' : en.toFixed(1) + '/7'], ['words kept', words]].map(([l, v]) => `<div class="card" style="padding:12px"><span class="lbl">${l}</span><div class="num" style="font-size:24px">${v}</div></div>`).join('')}</div>
+      <div class="row wrap" style="margin-top:16px"><span class="small">Did I live the theme? <span class="muted">"${esc(sea.theme || '—')}"</span></span><div class="seg">${['yes', 'partly', 'no'].map((v) => `<button type="button" class="${ns.lived === v ? 'on' : ''}" data-act="ns-lived" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div>
+      <label class="field" style="margin-top:14px"><span class="lbl">biggest lesson</span><textarea class="input private" data-in="ns-field" data-f="lesson" placeholder="The one thing you'd tell yourself at the start of ${esc(sea.version)}…">${esc(ns.lesson)}</textarea></label>
+      <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="btn primary" data-act="ns-step" data-v="2">Next: habits →</button></div>`);
+  } else if (ns.step === 2) {
+    body = card(`<h2>Keep, kill or pivot</h2><p class="muted small">Keep what worked. Kill what didn't, with no guilt. Pivot what stays but changes shape.</p>${st.habits.filter((h) => h.status === 'active').map((h) => { const r = sea ? habitRate(h, sea.start, t) : null; return `<div class="list-row wrap">${areaDot(h.areaId)}<span class="grow">${esc(h.name)} <span class="tiny faint">${r == null ? '' : Math.round(r * 100) + '%'}</span></span><div class="seg">${['keep', 'kill', 'pivot'].map((v) => `<button type="button" class="${ns.decide[h.id] === v ? 'on' : ''}" data-act="ns-decide" data-id="${h.id}" data-v="${v}">${v}</button>`).join('')}</div>${ns.decide[h.id] === 'pivot' ? `<input class="input" style="flex:1 1 100%" placeholder="New version of this habit" value="${esc(ns.pivotName[h.id] || h.name)}" data-in="ns-pivot" data-id="${h.id}">` : ''}</div>`; }).join('')}
+      <div class="row" style="margin-top:16px;justify-content:space-between"><button type="button" class="btn ghost" data-act="ns-step" data-v="1">← Back</button><button type="button" class="btn primary" data-act="ns-step" data-v="3">Next: icebox →</button></div>`);
+  } else if (ns.step === 3) {
+    const ice = st.ideas.filter((i) => i.status === 'ice').sort((a, b) => b.pull - a.pull); const open = st.goals.filter((g) => sea && g.seasonId === sea.id && g.status !== 'shipped');
+    body = card(`<h2>Bring in from the icebox</h2><p class="muted small">Picked ideas become backlog goals in the new season. Promote max 1 or 2.</p>${ice.map((i) => `<div class="list-row"><button type="button" class="tick ${ns.ideas[i.id] ? 'on' : ''}" data-act="ns-idea" data-id="${i.id}">${ns.ideas[i.id] ? '✓' : ''}</button><span class="grow">${esc(i.text)}</span><span class="accent">${'●'.repeat(i.pull)}${'○'.repeat(3 - i.pull)}</span></div>`).join('') || '<div class="faint small">The icebox is empty.</div>'}
+      <h2 style="margin-top:20px">Unfinished goals</h2><p class="muted small">Ticked goals carry over. Unticked ones stay in ${esc(sea?.version || '')}'s history.</p>${open.map((g) => `<div class="list-row"><button type="button" class="tick ${ns.carry[g.id] ? 'on' : ''}" data-act="ns-carry" data-id="${g.id}">${ns.carry[g.id] ? '✓' : ''}</button><span class="grow">${esc(g.text)}</span>${areaTag(g.areaId)}</div>`).join('') || '<div class="faint small">Everything shipped. Nice.</div>'}
+      <div class="row" style="margin-top:16px;justify-content:space-between"><button type="button" class="btn ghost" data-act="ns-step" data-v="2">← Back</button><button type="button" class="btn primary" data-act="ns-step" data-v="4">Next: launch →</button></div>`);
+  } else {
+    body = card(`<h2>Launch ${esc(ns.version)}</h2><div class="grid2" style="margin-top:14px">
+      <label class="field"><span class="lbl">season name</span><input class="input" data-in="ns-field" data-f="name" value="${esc(ns.name)}" placeholder="e.g. Foundation" data-autofocus></label>
+      <label class="field"><span class="lbl">version</span><input class="input" data-in="ns-field" data-f="version" value="${esc(ns.version)}"></label>
+      <label class="field"><span class="lbl">start date</span><input class="input" type="date" data-in="ns-field" data-f="start" value="${ns.start}"></label>
+      <div class="field"><span class="lbl">length</span><div class="seg">${[60, 75, 90].map((n) => `<button type="button" class="${ns.length === n ? 'on' : ''}" data-act="ns-len" data-v="${n}">${n} days</button>`).join('')}</div></div></div>
+      <label class="field" style="margin-top:14px"><span class="lbl">new theme · one phrase for this chapter</span><input class="input" data-in="ns-field" data-f="theme" value="${esc(ns.theme)}" placeholder="e.g. Many, not one"></label>
+      <label class="field" style="margin-top:10px"><span class="lbl">why it matters (optional)</span><textarea class="input" rows="2" data-in="ns-field" data-f="themeWhy">${esc(ns.themeWhy)}</textarea></label>
+      <div class="lbl" style="margin-top:14px">pre-mortem · it's the last day and this season flopped. why?</div>
+      ${ns.pm.map((p, i) => `<div class="row wrap" style="margin-top:8px;gap:6px"><input class="input" style="flex:1 1 180px" placeholder="What went wrong" value="${esc(p.reason)}" data-in="ns-pm" data-i="${i}" data-f="reason"><span class="faint">→</span><input class="input" style="flex:1 1 180px" placeholder="Guard: what I'll do" value="${esc(p.guard)}" data-in="ns-pm" data-i="${i}" data-f="guard"></div>`).join('')}
+      <div class="row" style="margin-top:18px;justify-content:space-between">${sea ? '<button type="button" class="btn ghost" data-act="ns-step" data-v="3">← Back</button>' : '<button type="button" class="btn ghost" data-act="ns-cancel">Cancel</button>'}<button type="button" class="btn primary" data-act="ns-launch">${sea ? `Archive ${esc(sea.version)} and launch` : 'Launch'} 🚀</button></div>`);
+  }
+  return `${tabs(PLAN_TABS, 'seasons')}<div class="page-head"><div><span class="lbl">release · ${esc(sea?.version || '—')} → ${esc(ns.version)}</span><h1 style="margin-top:6px">${sea ? 'Close this season, launch the next' : 'Launch a season'}</h1><p>${sea ? `about 45 minutes · ${esc(sea.version)} is archived with all its data when you launch` : '60–90 days, one theme, a few small habits'}</p></div><button type="button" class="btn ghost" data-act="ns-cancel">Cancel</button></div>${stepNav}${body}`;
+}
