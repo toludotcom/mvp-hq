@@ -1,4 +1,5 @@
 import { store, update } from './store.js';
+import { diffDays, fmtLong } from './util.js';
 import { esc, today, fmtShort, addDays, range, DAY_LETTER, uid, ENERGY, parseKey } from './util.js';
 import { seasonGoals, goalProgress } from './logic.js';
 import { S, P, areas, liveSeason, daysLeft, seasonDay, seasonEnd, sprintNo, wkStart, dueHabits, ticked, ensureCi, ci, rangeScore, dayScore, avgOf, uptimeInfo, areaRate, areaHours, areaById, greet, lbl, seasonWord, questWord } from './logic.js';
@@ -21,6 +22,7 @@ export function render() {
   const word = st.words[ws]; const lastNote = word?.notes?.slice(-1)[0];
   const review = st.reviews[ws];
   const nudges = [];
+  if (sea && t < sea.start) nudges.push(`<b>${esc(sea.version)} starts ${fmtLong(sea.start)}.</b> Until then it's a warm-up: try a check-in, set up your goals and plan your first week.`);
   if (up.missedYesterday && !c.at) nudges.push(`You missed yesterday, so today's a <b>comeback day</b>. Do the smallest version of each habit. <a class="link" href="#/today">check in →</a>`);
   if (Number(P().restDay) === (parseKey(t).getDay() + 6) % 7 && !review?.at) nudges.push(`It's your review day. Twenty minutes to look back on the week. <a class="link" href="#/review">open review →</a>`);
   if (!word?.ref) nudges.push(`No Word for this week yet. <a class="link" href="#/word">choose a scripture →</a>`);
@@ -33,7 +35,7 @@ export function render() {
   if (count === 1) setTimeout(countUp, 0);
   return `
   <div class="page-head">
-    <div><span class="lbl">${esc(fmtShort(t).toLowerCase())} · sprint ${sprintNo(sea, t)}</span><h1 style="margin-top:6px">${esc(greet(p.name))}</h1>
+    <div><span class="lbl">${esc(fmtShort(t).toLowerCase())} · ${sea && t < sea.start ? 'pre-season' : 'sprint ' + sprintNo(sea, t)}</span><h1 style="margin-top:6px">${esc(greet(p.name))}</h1>
       ${p.vision ? `<p style="margin:6px 0 0;max-width:620px"><span class="faint">${visionLead()}</span> ${esc(p.vision.charAt(0).toLowerCase() + p.vision.slice(1))}</p>` : `<a class="link tiny" href="#/settings">+ add your vision · who you're becoming (optional)</a>`}</div>
     <div class="row"><a class="btn" href="#/icebox">+ Idea</a><a class="btn primary" href="#/today">${c.at ? 'Edit check-in' : 'Start check-in'}</a></div>
   </div>
@@ -41,9 +43,11 @@ export function render() {
   ${sea ? `<section class="hero row wrap between" style="align-items:flex-end;gap:24px">
     <div style="flex:1 1 380px"><span class="lbl">${lbl(seasonWord())}</span><div class="num" style="font-size:34px;margin:8px 0">${esc(sea.version)} · ${esc(sea.name)}</div>
       ${sea.theme ? `<p class="muted" style="margin:0;max-width:560px">Theme: ${esc(sea.theme)}${sea.themeWhy ? '. ' + esc(sea.themeWhy) : ''}</p>` : '<a class="link tiny" href="#/plan/seasons">+ choose a theme for this season</a>'}</div>
-    <div style="flex:0 1 300px;min-width:220px"><div class="row" style="align-items:baseline"><span class="num" style="font-size:52px;color:var(--hero-accent);line-height:1">${daysLeft(sea, t)}</span><span class="muted">days left</span></div>
-      <div class="bar" style="margin:12px 0 8px;background:var(--hero-track)"><i style="width:${Math.min(100, (seasonDay(sea, t) / sea.length) * 100)}%;background:var(--hero-accent)"></i></div>
-      <span class="lbl">${fmtShort(sea.start).toLowerCase()} → ${fmtShort(seasonEnd(sea)).toLowerCase()} · day ${Math.max(1, seasonDay(sea, t))} of ${sea.length}</span></div>
+    <div style="flex:0 1 300px;min-width:220px">${t < sea.start ? `<div class="row" style="align-items:baseline"><span class="num" style="font-size:52px;color:var(--hero-accent);line-height:1">${diffDays(t, sea.start)}</span><span class="muted">day${diffDays(t, sea.start) === 1 ? '' : 's'} to go</span></div>
+      <div class="bar" style="margin:12px 0 8px;background:var(--hero-track)"><i style="width:0%"></i></div>
+      <span class="lbl">starts ${fmtShort(sea.start).toLowerCase()} · ${sea.length} days</span>` : `<div class="row" style="align-items:baseline"><span class="num" style="font-size:52px;color:var(--hero-accent);line-height:1">${daysLeft(sea, t)}</span><span class="muted">days left</span></div>
+      <div class="bar" style="margin:12px 0 8px;background:var(--hero-track)"><i style="width:${Math.min(100, Math.max(0, seasonDay(sea, t) / sea.length) * 100)}%;background:var(--hero-accent)"></i></div>
+      <span class="lbl">${fmtShort(sea.start).toLowerCase()} → ${fmtShort(seasonEnd(sea)).toLowerCase()} · day ${seasonDay(sea, t)} of ${sea.length}</span>`}</div>
   </section>` : card(`<div class="row between wrap"><div><h2>No live season</h2><span class="muted small">A season is 60–90 days with a theme and a few small habits.</span></div><a class="btn primary" href="#/plan/new-season">Launch a season</a></div>`)}
   <section class="word row wrap" style="gap:20px;margin-top:16px">
     <div class="grow" style="flex:1 1 360px"><span class="lbl accent">${lbl('word of the week')}</span>

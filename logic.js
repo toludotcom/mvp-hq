@@ -72,7 +72,8 @@ export function areaHours(areaId, a, b) {
 export function trackingStart() {
   const keys = Object.keys(S().checkins).filter(checkedIn).sort();
   const seasons = S().seasons.map((s) => s.start).sort();
-  const c = [keys[0], seasons[0]].filter(Boolean).sort(); return c[0] || today();
+  if (seasons[0]) return seasons[0]; // misses only count from the first season's start
+  return keys[0] || today();
 }
 export const missed = (k) => k < today() && k >= trackingStart() && !checkedIn(k) && !isRest(k);
 

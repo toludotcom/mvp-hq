@@ -62,7 +62,7 @@ function shell(active, body) {
       <div class="side-foot">
         <a href="#/start" class="${active === 'start' ? 'accent' : ''}" title="Start here"><span>?</span><span class="side-foot-text">Start here · how it works</span></a>
         <button type="button" class="linkish" data-act="filming" title="Filming mode"><span class="switch ${p.filming ? 'on' : ''}"></span><span class="side-foot-text">Filming mode ${p.filming ? 'on' : 'off'}</span></button>
-        <div class="side-foot-text" style="padding:0 6px">${sea ? `${esc(sea.version)} · ${esc(sea.name)} · day ${Math.max(1, seasonDay(sea))}/${sea.length}` : 'no live season'}</div>
+        <div class="side-foot-text" style="padding:0 6px">${sea ? (seasonDay(sea) < 1 ? `${esc(sea.version)} · starts ${esc(sea.start.slice(8))}/${esc(sea.start.slice(5, 7))}` : `${esc(sea.version)} · ${esc(sea.name)} · day ${seasonDay(sea)}/${sea.length}`) : 'no live season'}</div>
         <div class="side-foot-text" style="padding:0 6px"><span class="sync-dot ${dot}"></span> ${sl}</div>
       </div>
     </aside>
