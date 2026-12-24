@@ -40,7 +40,8 @@ export const dueHabits = (k = today()) => S().habits.filter((h) => dueOn(h, k));
 export const notDueHabits = (k = today()) => S().habits.filter((h) => habitOn(h, k) && !dueOn(h, k));
 
 export function dayScore(k) {
-  const due = dueHabits(k); const done = due.filter((h) => ticked(h, k)).length;
+  const due = dueHabits(k).filter((h) => h.mode !== 'weekly' || ticked(h, k) || h.pins?.[k]); // weekly habits are judged by the week, not each day
+  const done = due.filter((h) => ticked(h, k)).length;
   let denom = due.length; if (isRest(k)) denom = done; // misses on the rest day don't count
   return { due: due.length, done, rate: denom ? done / denom : null };
 }

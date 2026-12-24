@@ -33,7 +33,7 @@ export function render(r) {
     <div><span class="lbl">daily standup${k !== today() ? ' · editing a past day' : ''}</span><h1 style="margin-top:6px">${fmtLong(k)}</h1><p>today's check-in · ${full ? 'about 5 minutes' : 'about 1 minute'}</p></div>
     <div class="row"><a class="btn sm" href="#/today?d=${addDays(k, -1)}" aria-label="Previous day">←</a>${k < today() ? `<a class="btn sm" href="#/today?d=${addDays(k, 1)}" aria-label="Next day">→</a>` : ''}</div>
   </div>
-  ${P().tips?.today ? '' : tip('today', 'Your Today list', ['Habits due today (↻) and the tasks you planned (◇) show together, grouped by goal.', 'Tick what you do. Unticked tasks move to tomorrow by themselves.', 'Short on time? Switch to Quick: it still counts.'])}
+  ${P().tips?.today ? '' : tip('today', 'Your Today list', ['Habits due today (↻) and the tasks you planned (◇) show together, grouped by goal.', '"× a week" habits are folded under <b>this week</b>: tick one on the day you do it. To see one on a set day, pin it in Plan your week.', 'Tick what you do. Unticked tasks move to tomorrow by themselves.', 'Short on time? Switch to Quick: it still counts.'])}
   <div class="row wrap" style="margin-bottom:14px">
     <div class="seg"><button type="button" class="${!full ? 'on' : ''}" data-act="ci-mode" data-k="${k}" data-v="quick">Quick · 1 min</button><button type="button" class="${full ? 'on' : ''}" data-act="ci-mode" data-k="${k}" data-v="full">Full · 5 min</button></div>
     <span class="small muted">${full ? 'Everything: miss reasons, mood, sleep, hours and all four notes.' : 'Habits, energy and one win. Still counts as a full check-in, so your uptime is safe.'}</span>

@@ -25,7 +25,7 @@ export function energyPicker(value, act, withWords = true) {
   return `<div class="energy">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" class="${value === n ? 'on' : ''}" data-act="${act}" data-v="${n}" aria-label="Energy ${n} of 7, ${ENERGY[n]}">${n}${withWords ? `<small>${ENERGY[n][0].toUpperCase() + ENERGY[n].slice(1)}</small>` : ''}</button>`).join('')}</div>`;
 }
 export const tabs = (items, cur) => `<nav class="tabs"><span class="lbl" style="margin-right:4px">${items.label}</span>${items.list.map(([id, label, href]) => `<a href="${href}" class="${id === cur ? 'on' : ''}">${label}</a>`).join('')}</nav>`;
-export const PLAN_TABS = { label: 'plan', list: [['roadmap', '◎ Goals', '#/plan'], ['week', '▦ Plan your week', '#/plan/week'], ['seasons', '◆ Seasons', '#/plan/seasons']] };
+export const PLAN_TABS = { label: 'plan', list: [['roadmap', '◎ Goals', '#/plan'], ['week', '▦ Plan your week', '#/plan/week'], ['habits', '↻ Habits', '#/plan/habits'], ['seasons', '◆ Seasons', '#/plan/seasons']] };
 export const PROGRESS_TABS = { label: 'progress', list: [['insights', '▤ Insights', '#/progress'], ['history', '▣ History', '#/progress/history']] };
 export const daysPicker = (days, act, id) => `<div class="row wrap" style="gap:6px">${DAY_LETTER.map((l, i) => `<button type="button" class="chip ${days?.[i] ? 'on' : ''}" style="width:34px;justify-content:center" data-act="${act}" data-id="${id}" data-i="${i}">${l}</button>`).join('')}</div>`;
 export const areaOptions = (list, sel) => list.map((ar) => `<option value="${ar.id}" ${ar.id === sel ? 'selected' : ''}>${esc(ar.name)}</option>`).join('');

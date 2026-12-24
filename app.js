@@ -26,7 +26,7 @@ const ROUTES = {
 };
 const NAV = [
   ['hq', '▲', 'HQ', '#/hq'], ['today', '✓', 'Today', '#/today'], ['review', '↻', 'Review', '#/review'], ['word', '✦', 'Word', '#/word'],
-  ['plan', '▦', 'Plan', '#/plan', 'goals · week · seasons'], ['progress', '▤', 'Progress', '#/progress', 'insights · history'],
+  ['plan', '▦', 'Plan', '#/plan', 'goals · week · habits · seasons'], ['progress', '▤', 'Progress', '#/progress', 'insights · history'],
   ['milestones', '★', 'Milestones', '#/milestones'], ['icebox', '❄', 'Icebox', '#/icebox'], ['settings', '⚙', 'Settings', '#/settings'],
 ];
 const TAB_IDS = ['hq', 'today', 'review', 'word'];
