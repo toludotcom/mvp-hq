@@ -99,5 +99,6 @@ export async function push() {
 }
 export async function signIn(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); return error?.message || ''; }
 export async function magicLink(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0], shouldCreateUser: false } }); return error?.message || ''; }
+export async function setPassword(password) { const { error } = await sb.auth.updateUser({ password }); return error?.message || ''; }
 export async function signOut() { await sb?.auth.signOut(); store.sync.user = null; emit(); }
 export function wipeLocal() { localStorage.removeItem(LOCAL_KEY); }

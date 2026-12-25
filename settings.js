@@ -1,4 +1,4 @@
-import { store, update, save, replaceState, supabaseConfig, saveSupabaseConfig, clearSupabaseConfig, signOut, wipeLocal, client, AREA_COLORS, makeArea, push } from './store.js';
+import { store, update, save, replaceState, supabaseConfig, saveSupabaseConfig, clearSupabaseConfig, signOut, setPassword, wipeLocal, client, AREA_COLORS, makeArea, push } from './store.js';
 import { esc, download, DAY_SHORT, uid } from './util.js';
 import { S, P, areas } from './logic.js';
 import { on, onInput, card, head, visionLead, toast } from './ui.js';
@@ -37,6 +37,15 @@ on('sync-save', () => { const u = document.getElementById('sb-url').value, k = d
 on('sync-forget', () => { if (!confirm('Stop syncing on this device? Your data stays here and in Supabase.')) return; clearSupabaseConfig(); location.reload(); });
 on('sync-now', () => push());
 on('signout', async () => { await signOut(); });
+on('set-pw', async () => {
+  const a = document.getElementById('pw-new'), b = document.getElementById('pw-again'), m = document.getElementById('pw-msg');
+  const say = (t, bad) => { m.innerHTML = bad ? `<span class="bad">${t}</span>` : t; };
+  if (!a.value || a.value.length < 8) return say('Use at least 8 characters.', true);
+  if (a.value !== b.value) return say("Those two don't match.", true);
+  say('Saving…'); const err = await setPassword(a.value);
+  if (err) return say(esc(err), true);
+  a.value = b.value = ''; say('Password saved. Use it with your email to sign in on any device.');
+});
 on('wipe', async () => {
   const typed = prompt('This deletes all your data on this device' + (store.sync.user ? ' and in your Supabase account' : '') + '. Type DELETE to confirm.');
   if (typed !== 'DELETE') return;
@@ -57,7 +66,7 @@ export function render() {
   return `
   <div class="page-head"><div><span class="lbl">settings</span><h1 style="margin-top:6px">Settings</h1><p>your account, look, sync and backups</p></div></div>
   <div class="col" style="gap:16px">
-  ${card(`${head('Account')}${row('Signed in', s.user ? `${esc(s.user.email)} · only you can sign in` : 'Not signed in · this copy saves in this browser only', s.user ? '<button type="button" class="btn sm" data-act="signout">Sign out</button>' : '')}
+  ${card(`${head('Account')}${row('Signed in', s.user ? `${esc(s.user.email)} · only you can sign in` : 'Not signed in · this copy saves in this browser only', s.user ? '<button type="button" class="btn sm" data-act="signout">Sign out</button>' : '')}${s.user ? row('Password', 'set or change it · signed in with a link? set one here so you can use email + password', `<div class="row wrap" style="gap:8px"><input class="input" style="width:180px" id="pw-new" type="password" autocomplete="new-password" placeholder="new password"><input class="input" style="width:180px" id="pw-again" type="password" autocomplete="new-password" placeholder="type it again"><button type="button" class="btn sm primary" data-act="set-pw">Save password</button></div><div class="small muted" id="pw-msg" style="margin-top:6px"></div>`) : ''}
     ${row('Your name', 'Used in "Good evening, ___"', `<input class="input" style="width:200px" value="${esc(p.name)}" data-in="set-name">`)}`)}
   ${card(`${head('Appearance', 'pick a look and an accent colour · changes the whole app, phone included', '<span class="small ok">✓ Saved automatically · follows you to every device</span>')}
     <div class="grid3">${LOOKS.map((l) => `<button type="button" class="theme-card ${p.theme === l[0] ? 'on' : ''}" data-act="set-theme" data-v="${l[0]}">${mini(l)}<div class="row between" style="margin-top:8px"><b class="small">${l[1]}</b>${p.theme === l[0] ? '<span class="accent">✓</span>' : ''}</div><div class="tiny muted">${l[2]}</div></button>`).join('')}</div>
