@@ -113,6 +113,7 @@ export function planner() {
 
 /* ---------------- Seasons ---------------- */
 const seaField = (f) => (el, v) => { const s = liveSeason(); if (s) { s[f] = v; save({ render: false }); } };
+on('se-start', (el) => { if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) update(() => (liveSeason().start = el.value)); });
 on('se-len', (el) => { const n = Math.round(Number(el.value)); if (n >= 7 && n <= 365) update(() => (liveSeason().length = n)); });
 onInput('se-theme', seaField('theme')); onInput('se-why', seaField('themeWhy')); onInput('se-not', seaField('notShipping'));
 onInput('se-pm', (el, v) => { const s = liveSeason(); s.premortem[Number(el.dataset.i)][el.dataset.f] = v; save({ render: false }); });
@@ -130,7 +131,7 @@ export function seasons() {
   return `${tabs(PLAN_TABS, 'seasons')}
   <div class="page-head"><div><span class="lbl">${lbl('seasons')}</span><h1 style="margin-top:6px">Your current chapter</h1><p>each season is a new release of you · length chosen each time</p></div><a class="btn" href="#/plan/new-season">↻ Close season, launch next</a></div>
   ${card(`<div class="row wrap between" style="gap:24px"><div><span class="lbl">// release</span><div class="num accent" style="font-size:54px;line-height:1.05">${esc(sea.version)}</div><div class="num" style="font-size:18px">${esc(sea.name.toLowerCase())}_</div></div>
-    <div class="kv" style="min-width:260px"><span class="lbl">status</span><span><span class="chip on" style="height:22px">● Live</span></span><span class="lbl">dates</span><span class="row wrap" style="gap:6px">${fmtShort(sea.start)} → ${fmtShort(seasonEnd(sea))} · <input class="input" type="number" min="7" max="365" style="width:74px;padding:4px 8px" value="${sea.length}" data-ch="se-len" title="Change the season length"> days</span><span class="lbl">progress</span><span class="row">${bar(seasonDay(sea) / sea.length)}<span class="small">${Math.round((Math.max(0, seasonDay(sea)) / sea.length) * 100)}%</span></span><span class="lbl">rest day</span><span>${DAY_SHORT[Number(P().restDay)]}</span></div></div>`)}
+    <div class="kv" style="min-width:260px"><span class="lbl">status</span><span><span class="chip on" style="height:22px">● Live</span></span><span class="lbl">dates</span><span class="row wrap" style="gap:6px"><input class="input" type="date" style="width:150px;padding:4px 8px" value="${sea.start}" data-ch="se-start" title="Change the start date"> → ${fmtShort(seasonEnd(sea))} · <input class="input" type="number" min="7" max="365" style="width:74px;padding:4px 8px" value="${sea.length}" data-ch="se-len" title="Change the season length"> days</span><span class="lbl">progress</span><span class="row">${bar(seasonDay(sea) / sea.length)}<span class="small">${Math.round((Math.max(0, seasonDay(sea)) / sea.length) * 100)}%</span></span><span class="lbl">rest day</span><span>${DAY_SHORT[Number(P().restDay)]}</span></div></div>`)}
   <div class="main-side" style="margin-top:16px">
     ${card(`${head('Launch', 'fill in on day 1')}${checks.map(([id, label, done]) => `<div class="list-row"><button type="button" class="tick ${done ? 'on' : ''}" ${id === 'ice' ? `data-act="se-check" data-id="ice"` : 'disabled'}>${done ? '✓' : ''}</button><span class="small ${done ? 'muted' : ''}">${label}</span></div>`).join('')}`)}
     <div class="col" style="gap:16px">
